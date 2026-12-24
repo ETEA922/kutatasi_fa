@@ -1,5 +1,5 @@
 const CONFIG = {
-    apiUrl: "https://pinguana.fandom.com/api.php",
+    apiUrl: "https://pinguana.fandom.com/hu/api.php",
     apiPage: "Kutatási_adatbázis/API",
     fallbackImage: "assets/404_ERROR.png"
 };
