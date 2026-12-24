@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ping(u)ana – Kutatási fák</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <h1>Ping(u)ana</h1>
+            <span>Kutatási fák</span>
+        </div>
+
+        <div class="tree-picker">
+            <label for="treeSelect">Kutatási fa</label>
+            <select id="treeSelect">
+                <option value="">Betöltés...</option>
+            </select>
+        </div>
+    </header>
+
+    <main class="layout">
+        <section class="tree-section">
+            <div class="section-heading">
+                <div>
+                    <h2 id="treeTitle">E.T.É.Á.</h2>
+                    <p id="treeDescription">Kutatási hálózat</p>
+                </div>
+                <button id="reloadButton" type="button">
+                    Adatok frissítése
+                </button>
+            </div>
+
+            <div id="status" class="status">
+                Kutatási adatok betöltése...
+            </div>
+
+            <div id="treeViewport" class="tree-viewport">
+                <div id="treeCanvas" class="tree-canvas">
+                    <svg id="connections" class="connections"></svg>
+                    <div id="nodes" class="nodes"></div>
+                </div>
+            </div>
+        </section>
+
+        <aside class="details-panel">
+            <div id="emptyDetails" class="empty-details">
+                <div class="empty-icon">⌖</div>
+                <h2>Válassz egy kutatást!</h2>
+                <p>
+                    Kattints a kutatási fa valamelyik elemére,
+                    hogy megjelenjenek a részletei.
+                </p>
+            </div>
+
+            <article id="researchDetails" hidden>
+                <div id="detailCategory" class="detail-category"></div>
+
+                <img
+                    id="detailImage"
+                    class="detail-image"
+                    src="assets/404_ERROR.png"
+                    alt="Kutatás képe"
+                >
+
+                <h2 id="detailName"></h2>
+
+                <section class="detail-group">
+                    <h3>Leírás</h3>
+                    <p id="detailDescription"></p>
+                </section>
+
+                <section class="detail-group">
+                    <h3>Kutatási ár</h3>
+                    <p id="detailCost"></p>
+                </section>
+
+                <section class="detail-group">
+                    <h3>Szükséges alapanyagok</h3>
+                    <ul id="detailMaterials"></ul>
+                </section>
+
+                <section class="detail-group">
+                    <h3>Szükséges labor</h3>
+                    <p id="detailLaboratory"></p>
+                </section>
+
+                <section class="detail-group">
+                    <h3>Előfeltétel ebben a fában</h3>
+                    <ul id="detailPrerequisites"></ul>
+                </section>
+
+                <section class="detail-group">
+                    <h3>Kategória</h3>
+                    <p id="detailCategoryName"></p>
+                </section>
+            </article>
+        </aside>
+    </main>
+
+    <footer>
+        <span>Ping(u)ana kutatási rendszer</span>
+        <span id="lastUpdated"></span>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
