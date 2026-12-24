@@ -1,5 +1,6 @@
+
 const CONFIG = {
-    apiUrl: "https://pinguana.fandom.com/hu/api.php",
+    apiUrl: "https://pinguana.fandom.com/api.php",
     apiPage: "Kutatási_adatbázis/API",
     fallbackImage: "assets/404_ERROR.png"
 };
@@ -22,13 +23,20 @@ const elements = {
     lastUpdated: document.getElementById("lastUpdated")
 };
 
+// Hiányzó adatok kezelése
 function missing(value) {
-    if (value === undefined || value === null || value === "") {
+    if (
+        value === undefined ||
+        value === null ||
+        value === ""
+    ) {
         return "Adat hiányos";
     }
+
     return value;
 }
 
+// Kategória megkeresése
 function getCategory(name) {
     return database.categories.find(category =>
         category.name === name
@@ -39,18 +47,26 @@ function getCategory(name) {
     };
 }
 
+// Kutatás megkeresése az azonosítója alapján
 function getResearch(id) {
-    return database.researches.find(item => item.id === id);
+    return database.researches.find(item =>
+        item.id === id
+    );
 }
 
+// Aktuális kutatási fa megkeresése
 function getCurrentTree() {
-    return database.trees.find(tree => tree.id === selectedTreeId);
+    return database.trees.find(tree =>
+        tree.id === selectedTreeId
+    );
 }
 
-async function loadDatabase() {
-    elements.status.textContent = "Fandom-adatok betöltése...";
+// Fandom-adatok lekérése JSONP segítségével
+function loadWikiJsonp() {
+    return new Promise((resolve, reject) => {
+        const callbackName =
+            "__pinguanaWikiCallback_" + Date.now();
 
-    try {
         const url = new URL(CONFIG.apiUrl);
 
         url.search = new URLSearchParams({
@@ -58,28 +74,84 @@ async function loadDatabase() {
             page: CONFIG.apiPage,
             prop: "text",
             format: "json",
-            origin: "*"
+            callback: callbackName
         });
 
-        const response = await fetch(url.toString());
+        const script = document.createElement("script");
 
-        if (!response.ok) {
-            throw new Error("A Fandom API nem érhető el.");
+        script.src = url.toString();
+
+        let finished = false;
+
+        function cleanup() {
+            if (finished) return;
+
+            finished = true;
+
+            clearTimeout(timeout);
+
+            script.remove();
+
+            delete window[callbackName];
         }
 
-        const result = await response.json();
+        const timeout = setTimeout(() => {
+            cleanup();
+
+            reject(
+                new Error("A Fandom API nem válaszolt időben.")
+            );
+        }, 15000);
+
+        window[callbackName] = data => {
+            cleanup();
+            resolve(data);
+        };
+
+        script.onerror = () => {
+            cleanup();
+
+            reject(
+                new Error("A Fandom API nem tölthető be.")
+            );
+        };
+
+        document.head.appendChild(script);
+    });
+}
+
+// Teljes adatbázis betöltése
+async function loadDatabase() {
+    elements.status.textContent =
+        "Pinguána Wiki-adatok betöltése...";
+
+    elements.reloadButton.disabled = true;
+
+    try {
+        const result = await loadWikiJsonp();
+
+        if (result.error) {
+            throw new Error(
+                result.error.info || "Fandom API-hiba."
+            );
+        }
 
         if (!result.parse || !result.parse.text) {
-            throw new Error("A Fandom-oldal nem adott vissza adatot.");
+            throw new Error(
+                "A Fandom API nem adott vissza feldolgozható adatot."
+            );
         }
 
         const html = result.parse.text["*"];
-        const documentFromWiki = new DOMParser().parseFromString(
-            html,
-            "text/html"
-        );
 
-        const jsonText = documentFromWiki.body.textContent.trim();
+        const documentFromWiki =
+            new DOMParser().parseFromString(
+                html,
+                "text/html"
+            );
+
+        const jsonText =
+            documentFromWiki.body.textContent.trim();
 
         database = JSON.parse(jsonText);
 
@@ -90,30 +162,46 @@ async function loadDatabase() {
             database.trees[0]?.id;
 
         renderTreePicker();
+
         renderTree();
 
         elements.status.textContent =
-            "Az adatok sikeresen betöltődtek a Fandomról.";
+            "Az adatok sikeresen betöltődtek a Pinguána Wikiről.";
 
         elements.lastUpdated.textContent =
             "Utoljára frissítve: " +
             new Date().toLocaleString("hu-HU");
 
     } catch (error) {
-        console.error(error);
+        console.error(
+            "Kutatási adatbázis hiba:",
+            error
+        );
 
         elements.status.textContent =
-            "Nem sikerült betölteni az adatokat: " + error.message;
+            "Nem sikerült betölteni az adatokat: " +
+            error.message;
+
+    } finally {
+        elements.reloadButton.disabled = false;
     }
 }
 
+// Adatbázis ellenőrzése
 function validateDatabase() {
-    if (!database || !Array.isArray(database.researches)) {
-        throw new Error("Hiányzik a researches adatlista.");
+    if (
+        !database ||
+        !Array.isArray(database.researches)
+    ) {
+        throw new Error(
+            "Hiányzik a researches adatlista."
+        );
     }
 
     if (!Array.isArray(database.trees)) {
-        throw new Error("Hiányzik a trees adatlista.");
+        throw new Error(
+            "Hiányzik a trees adatlista."
+        );
     }
 
     if (!Array.isArray(database.categories)) {
@@ -121,6 +209,7 @@ function validateDatabase() {
     }
 }
 
+// Kutatási fák választója
 function renderTreePicker() {
     elements.treeSelect.innerHTML = "";
 
@@ -136,85 +225,126 @@ function renderTreePicker() {
     elements.treeSelect.value = selectedTreeId;
 }
 
+// Kutatási fa megjelenítése
 function renderTree() {
     const tree = getCurrentTree();
 
     if (!tree) {
-        elements.status.textContent = "A kiválasztott kutatási fa nem található.";
+        elements.status.textContent =
+            "A kiválasztott kutatási fa nem található.";
+
         return;
     }
 
     elements.treeTitle.textContent = tree.name;
+
     elements.treeDescription.textContent =
         "A kutatási fa elemei és kapcsolatai";
 
     elements.nodes.innerHTML = "";
+
     elements.connections.innerHTML = "";
 
     selectedResearchId = null;
+
     showEmptyDetails();
 
     const entries = tree.researches || [];
 
     if (entries.length === 0) {
-        elements.status.textContent = "Ez a kutatási fa még üres.";
+        elements.status.textContent =
+            "Ez a kutatási fa még üres.";
+
         return;
     }
 
     const positions = calculatePositions(entries);
 
-    const maxX = Math.max(...positions.map(p => p.x)) + 230;
-    const maxY = Math.max(...positions.map(p => p.y)) + 150;
+    const maxX =
+        Math.max(...positions.map(p => p.x)) + 230;
 
-    elements.treeCanvas.style.width = maxX + "px";
-    elements.treeCanvas.style.height = maxY + "px";
+    const maxY =
+        Math.max(...positions.map(p => p.y)) + 150;
 
-    elements.connections.setAttribute("viewBox", `0 0 ${maxX} ${maxY}`);
+    elements.treeCanvas.style.width =
+        maxX + "px";
+
+    elements.treeCanvas.style.height =
+        maxY + "px";
+
+    elements.connections.setAttribute(
+        "viewBox",
+        `0 0 ${maxX} ${maxY}`
+    );
 
     drawConnections(entries, positions);
+
     drawNodes(entries, positions);
 
     elements.status.textContent =
         entries.length + " kutatás ebben a fában.";
 }
 
+// Csomópontok helyének kiszámítása
 function calculatePositions(entries) {
-    const entryIds = new Set(entries.map(entry => entry.researchId));
+    const entryIds = new Set(
+        entries.map(entry => entry.researchId)
+    );
+
     const depths = {};
+
     const visiting = new Set();
 
     function getDepth(id) {
-        if (depths[id] !== undefined) return depths[id];
-        if (visiting.has(id)) return 0;
+        if (depths[id] !== undefined) {
+            return depths[id];
+        }
+
+        if (visiting.has(id)) {
+            return 0;
+        }
 
         visiting.add(id);
 
-        const entry = entries.find(item => item.researchId === id);
-        const prerequisites = (entry?.prerequisite || [])
-            .filter(parentId => entryIds.has(parentId));
+        const entry = entries.find(item =>
+            item.researchId === id
+        );
+
+        const prerequisites =
+            (entry?.prerequisite || []).filter(
+                parentId => entryIds.has(parentId)
+            );
 
         let depth = 0;
 
         if (prerequisites.length > 0) {
             depth = Math.max(
-                ...prerequisites.map(parentId => getDepth(parentId) + 1)
+                ...prerequisites.map(
+                    parentId => getDepth(parentId) + 1
+                )
             );
         }
 
         visiting.delete(id);
+
         depths[id] = depth;
 
         return depth;
     }
 
-    entries.forEach(entry => getDepth(entry.researchId));
+    entries.forEach(entry => {
+        getDepth(entry.researchId);
+    });
 
     const groups = {};
 
     entries.forEach(entry => {
         const depth = depths[entry.researchId];
 
-        if (!groups[depth]) groups[depth] = [];
+        if (!groups[depth]) {
+            groups[depth] = [];
+        }
+
         groups[depth].push(entry);
     });
 
@@ -222,6 +352,7 @@ function calculatePositions(entries) {
 
     Object.keys(groups).forEach(depthKey => {
         const depth = Number(depthKey);
+
         const group = groups[depth];
 
         group.forEach((entry, index) => {
@@ -236,23 +367,28 @@ function calculatePositions(entries) {
     return positions;
 }
 
+// Összekötő vonalak kirajzolása
 function drawConnections(entries, positions) {
     entries.forEach(entry => {
-        const target = positions.find(
-            position => position.id === entry.researchId
+        const target = positions.find(position =>
+            position.id === entry.researchId
         );
 
         (entry.prerequisite || []).forEach(parentId => {
-            const parent = positions.find(
-                position => position.id === parentId
+            const parent = positions.find(position =>
+                position.id === parentId
             );
 
-            if (!parent || !target) return;
+            if (!parent || !target) {
+                return;
+            }
 
             const startX = parent.x + 170;
             const startY = parent.y + 29;
+
             const endX = target.x;
             const endY = target.y + 29;
+
             const middleX = (startX + endX) / 2;
 
             const path = document.createElementNS(
@@ -268,140 +404,217 @@ function drawConnections(entries, positions) {
                    ${endX} ${endY}`
             );
 
-            path.setAttribute("class", "connection");
+            path.setAttribute(
+                "class",
+                "connection"
+            );
+
             elements.connections.appendChild(path);
         });
     });
 }
 
+// Kutatási csomópontok kirajzolása
 function drawNodes(entries, positions) {
     entries.forEach(entry => {
-        const research = getResearch(entry.researchId);
-
-        if (!research) return;
-
-        const position = positions.find(
-            item => item.id === entry.researchId
+        const research = getResearch(
+            entry.researchId
         );
 
-        const category = getCategory(research.category);
+        if (!research) {
+            return;
+        }
+
+        const position = positions.find(item =>
+            item.id === entry.researchId
+        );
+
+        const category = getCategory(
+            research.category
+        );
+
         const node = document.createElement("button");
 
         node.type = "button";
+
         node.className = "research-node";
+
         node.textContent = missing(research.name);
 
-        node.style.left = position.x + "px";
-        node.style.top = position.y + "px";
-        node.style.backgroundColor = category.color;
-        node.style.color = category.textColor;
+        node.style.left =
+            position.x + "px";
+
+        node.style.top =
+            position.y + "px";
+
+        node.style.backgroundColor =
+            category.color;
+
+        node.style.color =
+            category.textColor;
+
+        node.dataset.researchId =
+            research.id;
 
         node.addEventListener("click", () => {
             showResearch(research.id, entry);
         });
 
-        node.dataset.researchId = research.id;
-
         elements.nodes.appendChild(node);
     });
 }
 
+// Üres adatlap megjelenítése
 function showEmptyDetails() {
     elements.emptyDetails.hidden = false;
+
     elements.researchDetails.hidden = true;
 }
 
+// Kutatás adatlapjának megjelenítése
 function showResearch(id, treeEntry) {
     const research = getResearch(id);
 
-    if (!research) return;
+    if (!research) {
+        return;
+    }
 
     selectedResearchId = id;
 
-    document.querySelectorAll(".research-node").forEach(node => {
+    document.querySelectorAll(
+        ".research-node"
+    ).forEach(node => {
         node.classList.toggle(
             "selected",
             node.dataset.researchId === id
         );
     });
 
-    const category = getCategory(research.category);
+    const category = getCategory(
+        research.category
+    );
 
     elements.emptyDetails.hidden = true;
+
     elements.researchDetails.hidden = false;
 
-    const categoryElement = document.getElementById("detailCategory");
+    const categoryElement =
+        document.getElementById("detailCategory");
 
-    categoryElement.textContent = missing(category.name);
-    categoryElement.style.backgroundColor = category.color;
-    categoryElement.style.color = category.textColor;
+    categoryElement.textContent =
+        missing(category.name);
 
-    document.getElementById("detailName").textContent =
-        missing(research.name);
+    categoryElement.style.backgroundColor =
+        category.color;
 
-    document.getElementById("detailDescription").textContent =
-        missing(research.description);
+    categoryElement.style.color =
+        category.textColor;
 
-    document.getElementById("detailCost").textContent =
-        missing(research.cost);
+    document.getElementById(
+        "detailName"
+    ).textContent = missing(research.name);
 
-    document.getElementById("detailLaboratory").textContent =
-        missing(research.laboratory);
+    document.getElementById(
+        "detailDescription"
+    ).textContent = missing(research.description);
 
-    document.getElementById("detailCategoryName").textContent =
-        missing(research.category);
+    document.getElementById(
+        "detailCost"
+    ).textContent = missing(research.cost);
 
-    const image = document.getElementById("detailImage");
+    document.getElementById(
+        "detailLaboratory"
+    ).textContent = missing(research.laboratory);
+
+    document.getElementById(
+        "detailCategoryName"
+    ).textContent = missing(research.category);
+
+    // Kutatási kép
+    const image =
+        document.getElementById("detailImage");
 
     image.onerror = () => {
         image.onerror = null;
+
         image.src = CONFIG.fallbackImage;
     };
 
-    image.src = research.image || CONFIG.fallbackImage;
+    image.src =
+        research.image || CONFIG.fallbackImage;
 
-    const materials = document.getElementById("detailMaterials");
+    // Alapanyagok
+    const materials =
+        document.getElementById("detailMaterials");
+
     materials.innerHTML = "";
 
-    if (Array.isArray(research.materials) && research.materials.length) {
+    if (
+        Array.isArray(research.materials) &&
+        research.materials.length > 0
+    ) {
         research.materials.forEach(material => {
-            const li = document.createElement("li");
-            li.textContent = material;
-            materials.appendChild(li);
+            addListItem(materials, material);
         });
     } else {
-        addListItem(materials, "Adat hiányos");
+        addListItem(
+            materials,
+            "Adat hiányos"
+        );
     }
 
-    const prerequisites = document.getElementById("detailPrerequisites");
+    // Előfeltételek
+    const prerequisites =
+        document.getElementById("detailPrerequisites");
+
     prerequisites.innerHTML = "";
 
-    const prerequisiteIds = treeEntry.prerequisite || [];
+    const prerequisiteIds =
+        treeEntry.prerequisite || [];
 
-    if (prerequisiteIds.length) {
+    if (prerequisiteIds.length > 0) {
         prerequisiteIds.forEach(parentId => {
             const parent = getResearch(parentId);
+
             addListItem(
                 prerequisites,
-                parent ? parent.name : "Adat hiányos"
+                parent
+                    ? parent.name
+                    : "Adat hiányos"
             );
         });
     } else {
-        addListItem(prerequisites, "Nincs előfeltétel – kezdő kutatás.");
+        addListItem(
+            prerequisites,
+            "Nincs előfeltétel – kezdő kutatás."
+        );
     }
 }
 
+// Listaelem létrehozása
 function addListItem(list, text) {
     const li = document.createElement("li");
+
     li.textContent = text;
+
     list.appendChild(li);
 }
 
-elements.treeSelect.addEventListener("change", event => {
-    selectedTreeId = event.target.value;
-    renderTree();
-});
+// Kutatási fa váltása
+elements.treeSelect.addEventListener(
+    "change",
+    event => {
+        selectedTreeId = event.target.value;
 
-elements.reloadButton.addEventListener("click", loadDatabase);
+        renderTree();
+    }
+);
 
+// Adatok újratöltése
+elements.reloadButton.addEventListener(
+    "click",
+    loadDatabase
+);
+
+// Indítás
 loadDatabase();
