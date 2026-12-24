@@ -62,62 +62,103 @@ function getCurrentTree() {
 }
 
 // Fandom-adatok lekérése JSONP segítségével
+// Sikertelenség esetén a másik ismert API-útvonalat is megpróbálja.
 function loadWikiJsonp() {
-    return new Promise((resolve, reject) => {
-        const callbackName =
-            "__pinguanaWikiCallback_" + Date.now();
+    const apiUrls = [
+        CONFIG.apiUrl,
+        "https://pinguana.fandom.com/hu/api.php"
+    ];
 
-        const url = new URL(CONFIG.apiUrl);
+    function tryEndpoint(apiUrl) {
+        return new Promise((resolve, reject) => {
+            const callbackName =
+                "__pinguanaWikiCallback_" +
+                Date.now() +
+                "_" +
+                Math.floor(Math.random() * 100000);
 
-        url.search = new URLSearchParams({
-            action: "parse",
-            page: CONFIG.apiPage,
-            prop: "text",
-            format: "json",
-            callback: callbackName
+            const url = new URL(apiUrl);
+
+            url.search = new URLSearchParams({
+                action: "parse",
+                page: CONFIG.apiPage,
+                prop: "text",
+                format: "json",
+                callback: callbackName
+            }).toString();
+
+            const script = document.createElement("script");
+            script.src = url.toString();
+            script.async = true;
+
+            let finished = false;
+
+            const timeout = setTimeout(() => {
+                cleanup();
+
+                reject(
+                    new Error(
+                        "Az API-kérés időtúllépés miatt megszakadt."
+                    )
+                );
+            }, 15000);
+
+            function cleanup() {
+                if (finished) return;
+
+                finished = true;
+
+                clearTimeout(timeout);
+
+                script.remove();
+
+                delete window[callbackName];
+            }
+
+            window[callbackName] = data => {
+                cleanup();
+                resolve(data);
+            };
+
+            script.onerror = () => {
+                cleanup();
+
+                reject(
+                    new Error(
+                        "Az API-végpont nem töltődött be: " +
+                        apiUrl
+                    )
+                );
+            };
+
+            document.head.appendChild(script);
         });
+    }
 
-        const script = document.createElement("script");
+    return (async () => {
+        let lastError = null;
 
-        script.src = url.toString();
+        for (const apiUrl of apiUrls) {
+            try {
+                return await tryEndpoint(apiUrl);
 
-        let finished = false;
+            } catch (error) {
+                lastError = error;
 
-        function cleanup() {
-            if (finished) return;
-
-            finished = true;
-
-            clearTimeout(timeout);
-
-            script.remove();
-
-            delete window[callbackName];
+                console.warn(
+                    "A Fandom API-végpont nem működött:",
+                    apiUrl,
+                    error
+                );
+            }
         }
 
-        const timeout = setTimeout(() => {
-            cleanup();
-
-            reject(
-                new Error("A Fandom API nem válaszolt időben.")
-            );
-        }, 15000);
-
-        window[callbackName] = data => {
-            cleanup();
-            resolve(data);
-        };
-
-        script.onerror = () => {
-            cleanup();
-
-            reject(
-                new Error("A Fandom API nem tölthető be.")
-            );
-        };
-
-        document.head.appendChild(script);
-    });
+        throw new Error(
+            "A Pinguána Wiki API egyik címe sem tölthető be. " +
+            "Lehetséges, hogy a Fandom blokkolja a külső API-kérést. " +
+            (lastError ? lastError.message : "")
+        );
+    })();
 }
 
 // Teljes adatbázis betöltése
@@ -142,7 +183,16 @@ async function loadDatabase() {
             );
         }
 
-        const html = result.parse.text["*"];
+        const html =
+            typeof result.parse.text === "string"
+                ? result.parse.text
+                : result.parse.text["*"];
+
+        if (!html) {
+            throw new Error(
+                "A Fandom API üres oldalt adott vissza."
+            );
+        }
 
         const documentFromWiki =
             new DOMParser().parseFromString(
@@ -152,6 +202,12 @@ async function loadDatabase() {
 
         const jsonText =
             documentFromWiki.body.textContent.trim();
+
+        if (!jsonText) {
+            throw new Error(
+                "A Fandom API oldala nem tartalmaz JSON-adatot."
+            );
+        }
 
         database = JSON.parse(jsonText);
 
