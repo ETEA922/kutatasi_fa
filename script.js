@@ -1,631 +1,813 @@
 
-:root {
-    --background-start: #f4e6c5;
-    --background-end: #e8d3a7;
+const CONFIG = {
+    apiUrl: "https://pinguana.fandom.com/api.php",
+    apiPage: "Kutatási_adatbázis/API",
+    fallbackImage: "assets/404_ERROR.png"
+};
 
-    --text: #382817;
+let database = null;
+let selectedResearchId = null;
+let selectedTreeId = null;
 
-    --button: #765126;
-    --button-border: #523817;
-    --button-hover: #62421f;
+const elements = {
+    treeSelect: document.getElementById("treeSelect"),
+    treeTitle: document.getElementById("treeTitle"),
+    treeDescription: document.getElementById("treeDescription"),
+    status: document.getElementById("status"),
+    treeCanvas: document.getElementById("treeCanvas"),
+    nodes: document.getElementById("nodes"),
+    connections: document.getElementById("connections"),
+    emptyDetails: document.getElementById("emptyDetails"),
+    researchDetails: document.getElementById("researchDetails"),
+    reloadButton: document.getElementById("reloadButton"),
+    lastUpdated: document.getElementById("lastUpdated")
+};
 
-    --panel: #fff8e5;
-    --panel-border: #98713c;
+// Hiányzó adatok kezelése
+function missing(value) {
+    if (
+        value === undefined ||
+        value === null ||
+        value === ""
+    ) {
+        return "Adat hiányos";
+    }
 
-    --highlight: #ead8b5;
-    --inner-panel: #f5e8c9;
-
-    --separator: #8a642d;
-
-    --connection: #98713c;
-
-    --shadow: 0 5px 16px rgba(67, 44, 16, 0.13);
+    return value;
 }
 
-* {
-    box-sizing: border-box;
+// Kategória megkeresése
+function getCategory(name) {
+    return database.categories.find(category =>
+        category.name === name
+    ) || {
+        name: name || "Hadászati fejlesztés",
+        color: "#dc4545",
+        textColor: "#ffffff"
+    };
 }
 
-html {
-    min-height: 100%;
+// Kutatás megkeresése azonosító alapján
+function getResearch(id) {
+    return database.researches.find(item =>
+        item.id === id
+    );
 }
 
-body {
-    min-height: 100vh;
-    margin: 0;
-    padding: 0;
+// Aktuális kutatási fa megkeresése
+function getCurrentTree() {
+    return database.trees.find(tree =>
+        tree.id === selectedTreeId
+    );
+}
 
-    font-family: Georgia, "Times New Roman", serif;
+// Fandom-adatok lekérése JSONP segítségével
+function loadWikiJsonp() {
+    const apiUrls = [
+        CONFIG.apiUrl,
+        "https://pinguana.fandom.com/hu/api.php"
+    ];
 
-    color: var(--text);
+    function tryEndpoint(apiUrl) {
+        return new Promise((resolve, reject) => {
+            const callbackName =
+                "__pinguanaWikiCallback_" +
+                Date.now() +
+                "_" +
+                Math.floor(Math.random() * 100000);
 
-    background:
-        linear-gradient(
-            135deg,
-            var(--background-start),
-            var(--background-end)
+            const url = new URL(apiUrl);
+
+            url.search = new URLSearchParams({
+                action: "parse",
+                page: CONFIG.apiPage,
+                prop: "text",
+                format: "json",
+                callback: callbackName
+            }).toString();
+
+            const script = document.createElement("script");
+            script.src = url.toString();
+            script.async = true;
+
+            let finished = false;
+
+            const timeout = setTimeout(() => {
+                cleanup();
+
+                reject(
+                    new Error(
+                        "Az API-kérés időtúllépés miatt megszakadt."
+                    )
+                );
+            }, 15000);
+
+            function cleanup() {
+                if (finished) return;
+
+                finished = true;
+
+                clearTimeout(timeout);
+                script.remove();
+
+                delete window[callbackName];
+            }
+
+            window[callbackName] = data => {
+                cleanup();
+                resolve(data);
+            };
+
+            script.onerror = () => {
+                cleanup();
+
+                reject(
+                    new Error(
+                        "Az API-végpont nem töltődött be: " +
+                        apiUrl
+                    )
+                );
+            };
+
+            document.head.appendChild(script);
+        });
+    }
+
+    return (async () => {
+        let lastError = null;
+
+        for (const apiUrl of apiUrls) {
+            try {
+                return await tryEndpoint(apiUrl);
+            } catch (error) {
+                lastError = error;
+
+                console.warn(
+                    "A Fandom API-végpont nem működött:",
+                    apiUrl,
+                    error
+                );
+            }
+        }
+
+        throw new Error(
+            "A Pinguána Wiki API egyik címe sem tölthető be. " +
+            (lastError ? lastError.message : "")
+        );
+    })();
+}
+
+// Teljes adatbázis betöltése
+async function loadDatabase() {
+    elements.status.textContent =
+        "Pinguána Wiki-adatok betöltése...";
+
+    elements.reloadButton.disabled = true;
+
+    try {
+        const result = await loadWikiJsonp();
+
+        if (result.error) {
+            throw new Error(
+                result.error.info || "Fandom API-hiba."
+            );
+        }
+
+        if (!result.parse || !result.parse.text) {
+            throw new Error(
+                "A Fandom API nem adott vissza feldolgozható adatot."
+            );
+        }
+
+        const html =
+            typeof result.parse.text === "string"
+                ? result.parse.text
+                : result.parse.text["*"];
+
+        if (!html) {
+            throw new Error(
+                "A Fandom API üres oldalt adott vissza."
+            );
+        }
+
+        const documentFromWiki =
+            new DOMParser().parseFromString(
+                html,
+                "text/html"
+            );
+
+        const jsonText =
+            documentFromWiki.body.textContent.trim();
+
+        if (!jsonText) {
+            throw new Error(
+                "A Fandom API oldala nem tartalmaz JSON-adatot."
+            );
+        }
+
+        database = JSON.parse(jsonText);
+
+        validateDatabase();
+
+        selectedTreeId =
+            database.defaultTree ||
+            database.trees[0]?.id;
+
+        renderTreePicker();
+        renderTree();
+
+        elements.status.textContent =
+            "Az adatok sikeresen betöltődtek a Pinguána Wikiről.";
+
+        elements.lastUpdated.textContent =
+            "Utoljára frissítve: " +
+            new Date().toLocaleString("hu-HU");
+
+    } catch (error) {
+        console.error(
+            "Kutatási adatbázis hiba:",
+            error
         );
 
-    background-attachment: fixed;
+        elements.status.textContent =
+            "Nem sikerült betölteni az adatokat: " +
+            error.message;
+
+    } finally {
+        elements.reloadButton.disabled = false;
+    }
 }
 
-/* FEJLÉC */
+// Adatbázis ellenőrzése
+function validateDatabase() {
+    if (
+        !database ||
+        !Array.isArray(database.researches)
+    ) {
+        throw new Error(
+            "Hiányzik a researches adatlista."
+        );
+    }
 
-.topbar {
-    min-height: 94px;
+    if (!Array.isArray(database.trees)) {
+        throw new Error(
+            "Hiányzik a trees adatlista."
+        );
+    }
 
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    gap: 25px;
-
-    padding: 18px 34px;
-
-    background: var(--panel);
-
-    border-bottom: 2px solid var(--separator);
-
-    box-shadow: var(--shadow);
+    if (!Array.isArray(database.categories)) {
+        database.categories = [];
+    }
 }
 
-.brand {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
+// Kutatási fák választója
+function renderTreePicker() {
+    elements.treeSelect.innerHTML = "";
+
+    database.trees.forEach(tree => {
+        const option = document.createElement("option");
+
+        option.value = tree.id;
+        option.textContent = tree.name;
+
+        elements.treeSelect.appendChild(option);
+    });
+
+    elements.treeSelect.value = selectedTreeId;
 }
 
-.brand h1 {
-    margin: 0;
+// Kutatási fa megjelenítése
+function renderTree() {
+    const tree = getCurrentTree();
 
-    font-size: 30px;
-    font-weight: bold;
+    if (!tree) {
+        elements.status.textContent =
+            "A kiválasztott kutatási fa nem található.";
 
-    letter-spacing: 0.5px;
+        return;
+    }
+
+    elements.treeTitle.textContent = tree.name;
+
+    elements.treeDescription.textContent =
+        "A kutatási fa elemei és kapcsolatai";
+
+    elements.nodes.innerHTML = "";
+    elements.connections.innerHTML = "";
+
+    selectedResearchId = null;
+
+    showEmptyDetails();
+
+    const entries = tree.researches || [];
+
+    if (entries.length === 0) {
+        elements.status.textContent =
+            "Ez a kutatási fa még üres.";
+
+        return;
+    }
+
+    const positions = calculatePositions(entries);
+
+    const maxX =
+        Math.max(...positions.map(p => p.x)) + 230;
+
+    const maxY =
+        Math.max(...positions.map(p => p.y)) + 150;
+
+    elements.treeCanvas.style.position = "relative";
+    elements.treeCanvas.style.width = maxX + "px";
+    elements.treeCanvas.style.height = maxY + "px";
+
+    // Az SVG és a csomópontok ugyanarra a vászonra kerülnek.
+    elements.connections.style.position = "absolute";
+    elements.connections.style.left = "0";
+    elements.connections.style.top = "0";
+    elements.connections.style.width = "100%";
+    elements.connections.style.height = "100%";
+    elements.connections.style.overflow = "visible";
+    elements.connections.style.pointerEvents = "none";
+    elements.connections.style.zIndex = "0";
+
+    elements.nodes.style.position = "absolute";
+    elements.nodes.style.left = "0";
+    elements.nodes.style.top = "0";
+    elements.nodes.style.width = "100%";
+    elements.nodes.style.height = "100%";
+    elements.nodes.style.zIndex = "1";
+
+    elements.connections.setAttribute(
+        "viewBox",
+        `0 0 ${maxX} ${maxY}`
+    );
+
+    elements.connections.setAttribute(
+        "preserveAspectRatio",
+        "none"
+    );
+
+    elements.connections.setAttribute(
+        "width",
+        maxX
+    );
+
+    elements.connections.setAttribute(
+        "height",
+        maxY
+    );
+
+    drawNodes(entries, positions);
+
+    // A vonalak csak a csomópontok létrehozása után készülnek.
+    requestAnimationFrame(() => {
+        drawConnections(entries);
+    });
+
+    elements.status.textContent =
+        entries.length + " kutatás ebben a fában.";
 }
 
-.brand span {
-    font-size: 15px;
-    opacity: 0.8;
-}
+// Csomópontok helyének kiszámítása
+function calculatePositions(entries) {
+    const entryIds = new Set(
+        entries.map(entry => entry.researchId)
+    );
 
-/* KUTATÁSI FA VÁLASZTÓ */
+    const depths = {};
+    const visiting = new Set();
 
-.tree-picker {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
+    function getDepth(id) {
+        if (depths[id] !== undefined) {
+            return depths[id];
+        }
 
-.tree-picker label {
-    font-size: 15px;
-    font-weight: bold;
-}
+        if (visiting.has(id)) {
+            return 0;
+        }
 
-select {
-    min-width: 190px;
+        visiting.add(id);
 
-    padding: 11px 14px;
-
-    border: 1px solid var(--button-border);
-    border-radius: 7px;
-
-    background: var(--highlight);
-
-    color: var(--text);
-
-    font-family: inherit;
-    font-size: 15px;
-
-    cursor: pointer;
-}
-
-select:focus {
-    outline: 2px solid var(--separator);
-    outline-offset: 2px;
-}
-
-/* FŐ ELRENDEZÉS */
-
-.layout {
-    display: grid;
-
-    grid-template-columns:
-        minmax(0, 1fr)
-        340px;
-
-    gap: 22px;
-
-    padding: 24px;
-
-    align-items: start;
-}
-
-/* KUTATÁSI FA PANEL */
-
-.tree-section {
-    min-width: 0;
-
-    padding: 20px;
-
-    background: var(--panel);
-
-    border: 1px solid var(--panel-border);
-    border-radius: 12px;
-
-    box-shadow: var(--shadow);
-}
-
-.section-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    gap: 15px;
-
-    padding-bottom: 15px;
-
-    border-bottom: 1px solid var(--separator);
-}
-
-.section-heading h2 {
-    margin: 0 0 5px;
-
-    font-size: 24px;
-}
-
-.section-heading p {
-    margin: 0;
-
-    font-size: 14px;
-    opacity: 0.8;
-}
-
-/* GOMBOK */
-
-button {
-    font-family: inherit;
-}
-
-#reloadButton {
-    padding: 11px 16px;
-
-    border: 1px solid var(--button-border);
-    border-radius: 7px;
-
-    background: var(--button);
-
-    color: #ffffff;
-
-    font-size: 14px;
-    font-weight: bold;
-
-    cursor: pointer;
-
-    transition:
-        background 0.2s ease,
-        transform 0.2s ease;
-}
-
-#reloadButton:hover:not(:disabled) {
-    background: var(--button-hover);
-    transform: translateY(-1px);
-}
-
-#reloadButton:disabled {
-    opacity: 0.55;
-    cursor: wait;
-}
-
-/* ÁLLAPOTJELZÉS */
-
-.status {
-    margin: 14px 0;
-
-    padding: 10px 13px;
-
-    border: 1px solid var(--panel-border);
-    border-radius: 7px;
-
-    background: var(--inner-panel);
-
-    font-size: 13px;
-    line-height: 1.5;
-}
-
-/* KUTATÁSI FA NÉZET */
-
-.tree-viewport {
-    position: relative;
-
-    width: 100%;
-    height: 650px;
-
-    overflow: auto;
-
-    border: 1px solid var(--panel-border);
-    border-radius: 9px;
-
-    background-color: #f5e8c9;
-
-    background-image:
-        radial-gradient(
-            rgba(138, 100, 45, 0.22) 1px,
-            transparent 1px
+        const entry = entries.find(item =>
+            item.researchId === id
         );
 
-    background-size: 22px 22px;
-
-    scrollbar-width: thin;
-    scrollbar-color: var(--separator) var(--highlight);
-}
-
-.tree-canvas {
-    position: relative;
-
-    min-width: 100%;
-    min-height: 100%;
-}
-
-/* SVG VONALAK */
-
-.connections {
-    position: absolute;
-
-    top: 0;
-    left: 0;
-
-    z-index: 0;
-
-    overflow: visible;
-
-    pointer-events: none;
-}
-
-.connection {
-    fill: none;
-
-    stroke: var(--connection);
-    stroke-width: 3px;
-
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-/* CSOMÓPONTOK */
-
-.nodes {
-    position: absolute;
-
-    top: 0;
-    left: 0;
-
-    z-index: 1;
-
-    width: 100%;
-    height: 100%;
-
-    pointer-events: none;
-}
-
-.research-node {
-    position: absolute;
-
-    width: 170px;
-    min-height: 58px;
-
-    padding: 12px 15px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    border: 2px solid rgba(255, 255, 255, 0.35);
-    border-radius: 11px;
-
-    font-size: 15px;
-    font-weight: bold;
-
-    text-align: center;
-
-    cursor: pointer;
-
-    pointer-events: auto;
-
-    box-shadow:
-        0 3px 7px rgba(45, 30, 12, 0.2),
-        inset 0 1px 0 rgba(255, 255, 255, 0.2);
-
-    transition:
-        transform 0.15s ease,
-        box-shadow 0.15s ease,
-        filter 0.15s ease;
-}
-
-.research-node:hover {
-    transform: translateY(-3px);
-
-    filter: brightness(1.06);
-
-    box-shadow:
-        0 6px 12px rgba(45, 30, 12, 0.25),
-        inset 0 1px 0 rgba(255, 255, 255, 0.2);
-}
-
-.research-node.selected {
-    outline: 3px solid var(--button-border);
-    outline-offset: 3px;
-
-    box-shadow:
-        0 0 0 5px rgba(138, 100, 45, 0.18),
-        0 5px 12px rgba(45, 30, 12, 0.2);
-}
-
-/* JOBB OLDALI ADATLAP */
-
-.details-panel {
-    min-width: 0;
-
-    padding: 20px;
-
-    background: var(--panel);
-
-    border: 1px solid var(--panel-border);
-    border-radius: 12px;
-
-    box-shadow: var(--shadow);
-}
-
-.empty-details {
-    min-height: 300px;
-
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-
-    text-align: center;
-
-    padding: 20px;
-}
-
-.empty-icon {
-    width: 58px;
-    height: 58px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    margin-bottom: 15px;
-
-    border-radius: 50%;
-
-    background: var(--highlight);
-
-    color: var(--button);
-
-    font-size: 34px;
-}
-
-.empty-details h2 {
-    margin: 0 0 10px;
-
-    font-size: 21px;
-}
-
-.empty-details p {
-    margin: 0;
-
-    font-size: 14px;
-    line-height: 1.6;
-
-    opacity: 0.8;
-}
-
-/* KUTATÁS KATEGÓRIÁJA */
-
-.detail-category {
-    display: inline-block;
-
-    margin-bottom: 15px;
-
-    padding: 8px 13px;
-
-    border-radius: 6px;
-
-    font-size: 13px;
-    font-weight: bold;
-}
-
-/* KUTATÁSI KÉP */
-
-.detail-image {
-    display: block;
-
-    width: 100%;
-    max-height: 210px;
-
-    object-fit: contain;
-
-    margin-bottom: 17px;
-
-    border: 1px solid var(--panel-border);
-    border-radius: 8px;
-
-    background: var(--inner-panel);
-}
-
-/* KUTATÁS NEVE */
-
-#detailName {
-    margin: 0 0 18px;
-
-    padding-bottom: 13px;
-
-    border-bottom: 1px solid var(--separator);
-
-    font-size: 23px;
-
-    overflow-wrap: anywhere;
-}
-
-/* ADATLAP CSOPORTOK */
-
-.detail-group {
-    margin-top: 13px;
-
-    padding: 13px;
-
-    background: var(--inner-panel);
-
-    border: 1px solid rgba(152, 113, 60, 0.55);
-    border-radius: 8px;
-}
-
-.detail-group h3 {
-    margin: 0 0 8px;
-
-    font-size: 15px;
-
-    color: var(--button-border);
-}
-
-.detail-group p {
-    margin: 0;
-
-    font-size: 14px;
-    line-height: 1.6;
-
-    overflow-wrap: anywhere;
-}
-
-.detail-group ul {
-    margin: 0;
-    padding-left: 21px;
-
-    font-size: 14px;
-    line-height: 1.7;
-}
-
-.detail-group li {
-    padding-left: 3px;
-    overflow-wrap: anywhere;
-}
-
-/* REJTETT ELEMEK */
-
-[hidden] {
-    display: none !important;
-}
-
-/* LÁBLÉC */
-
-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    gap: 15px;
-
-    margin-top: 5px;
-    padding: 17px 30px;
-
-    border-top: 1px solid var(--separator);
-
-    background: rgba(255, 248, 229, 0.7);
-
-    font-size: 13px;
-}
-
-/* BILLENTYŰZETES FÓKUSZ */
-
-button:focus-visible {
-    outline: 3px solid var(--separator);
-    outline-offset: 3px;
-}
-
-/* KISEBB KÉPERNYŐK */
-
-@media (max-width: 1050px) {
-    .layout {
-        grid-template-columns:
-            minmax(0, 1fr)
-            300px;
-
-        gap: 15px;
-
-        padding: 16px;
+        const prerequisites =
+            (entry?.prerequisite || []).filter(
+                parentId => entryIds.has(parentId)
+            );
+
+        let depth = 0;
+
+        if (prerequisites.length > 0) {
+            depth = Math.max(
+                ...prerequisites.map(
+                    parentId => getDepth(parentId) + 1
+                )
+            );
+        }
+
+        visiting.delete(id);
+        depths[id] = depth;
+
+        return depth;
     }
 
-    .tree-section,
-    .details-panel {
-        padding: 15px;
+    entries.forEach(entry => {
+        getDepth(entry.researchId);
+    });
+
+    const children = {};
+
+    entries.forEach(entry => {
+        children[entry.researchId] = [];
+    });
+
+    entries.forEach(entry => {
+        (entry.prerequisite || []).forEach(parentId => {
+            if (children[parentId]) {
+                children[parentId].push(entry.researchId);
+            }
+        });
+    });
+
+    const leafPositions = {};
+    let nextLeaf = 0;
+
+    function getLeafPositions(id, path = new Set()) {
+        if (leafPositions[id]) {
+            return leafPositions[id];
+        }
+
+        if (path.has(id)) {
+            return [nextLeaf++];
+        }
+
+        const nextPath = new Set(path);
+        nextPath.add(id);
+
+        const childIds = (children[id] || []).filter(
+            childId => !nextPath.has(childId)
+        );
+
+        if (childIds.length === 0) {
+            leafPositions[id] = [nextLeaf++];
+
+            return leafPositions[id];
+        }
+
+        let positions = [];
+
+        childIds.forEach(childId => {
+            positions = positions.concat(
+                getLeafPositions(childId, nextPath)
+            );
+        });
+
+        leafPositions[id] = positions;
+
+        return positions;
+    }
+
+    const roots = entries.filter(entry =>
+        !(entry.prerequisite || []).some(
+            parentId => entryIds.has(parentId)
+        )
+    );
+
+    roots.forEach(entry => {
+        getLeafPositions(entry.researchId);
+    });
+
+    entries.forEach(entry => {
+        if (!leafPositions[entry.researchId]) {
+            getLeafPositions(entry.researchId);
+        }
+    });
+
+    const positions = [];
+
+    entries.forEach(entry => {
+        const id = entry.researchId;
+        const slots = leafPositions[id] || [nextLeaf++];
+
+        const averageSlot =
+            slots.reduce((sum, value) => sum + value, 0) /
+            slots.length;
+
+        positions.push({
+            id: id,
+            x: 50 + depths[id] * 250,
+            y: 50 + averageSlot * 120
+        });
+    });
+
+    return positions;
+}
+
+// SVG-koordinátává alakítja a képernyőn mért pontot.
+function screenPointToSvg(svg, screenX, screenY) {
+    const matrix = svg.getScreenCTM();
+
+    if (!matrix) {
+        return null;
+    }
+
+    const point = svg.createSVGPoint();
+
+    point.x = screenX;
+    point.y = screenY;
+
+    return point.matrixTransform(matrix.inverse());
+}
+
+// Összekötő vonalak kirajzolása
+function drawConnections(entries) {
+    const svg = elements.connections;
+
+    svg.innerHTML = "";
+
+    // A képernyőn látható méretet és pozíciót használjuk.
+    entries.forEach(entry => {
+        const childNode = elements.nodes.querySelector(
+            `[data-research-id="${CSS.escape(entry.researchId)}"]`
+        );
+
+        if (!childNode) {
+            return;
+        }
+
+        (entry.prerequisite || []).forEach(parentId => {
+            const parentNode = elements.nodes.querySelector(
+                `[data-research-id="${CSS.escape(parentId)}"]`
+            );
+
+            if (!parentNode) {
+                return;
+            }
+
+            const parentRect =
+                parentNode.getBoundingClientRect();
+
+            const childRect =
+                childNode.getBoundingClientRect();
+
+            // Szülő jobb szélének középpontja.
+            const start = screenPointToSvg(
+                svg,
+                parentRect.right,
+                parentRect.top + parentRect.height / 2
+            );
+
+            // Gyermek bal szélének középpontja.
+            const end = screenPointToSvg(
+                svg,
+                childRect.left,
+                childRect.top + childRect.height / 2
+            );
+
+            if (!start || !end) {
+                return;
+            }
+
+            // Derékszögű összekötés.
+            const middleX = (start.x + end.x) / 2;
+
+            const path = document.createElementNS(
+                "http://www.w3.org/2000/svg",
+                "path"
+            );
+
+            path.setAttribute(
+                "d",
+                [
+                    `M ${start.x} ${start.y}`,
+                    `H ${middleX}`,
+                    `V ${end.y}`,
+                    `H ${end.x}`
+                ].join(" ")
+            );
+
+            path.setAttribute("class", "connection");
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke", "#8994a5");
+            path.setAttribute("stroke-width", "3");
+            path.setAttribute("stroke-linecap", "square");
+            path.setAttribute("stroke-linejoin", "round");
+
+            svg.appendChild(path);
+        });
+    });
+}
+
+// Kutatási csomópontok kirajzolása
+function drawNodes(entries, positions) {
+    elements.nodes.innerHTML = "";
+
+    entries.forEach(entry => {
+        const research = getResearch(
+            entry.researchId
+        );
+
+        if (!research) {
+            return;
+        }
+
+        const position = positions.find(item =>
+            item.id === entry.researchId
+        );
+
+        if (!position) {
+            return;
+        }
+
+        const category = getCategory(
+            research.category
+        );
+
+        const node = document.createElement("button");
+
+        node.type = "button";
+        node.className = "research-node";
+
+        node.textContent = missing(research.name);
+
+        node.style.position = "absolute";
+        node.style.left = position.x + "px";
+        node.style.top = position.y + "px";
+        node.style.zIndex = "2";
+
+        node.style.backgroundColor = category.color;
+        node.style.color = category.textColor;
+
+        node.dataset.researchId = research.id;
+
+        node.addEventListener("click", () => {
+            showResearch(research.id, entry);
+        });
+
+        elements.nodes.appendChild(node);
+    });
+}
+
+// Üres adatlap megjelenítése
+function showEmptyDetails() {
+    elements.emptyDetails.hidden = false;
+    elements.researchDetails.hidden = true;
+}
+
+// Kutatás adatlapjának megjelenítése
+function showResearch(id, treeEntry) {
+    const research = getResearch(id);
+
+    if (!research) {
+        return;
+    }
+
+    selectedResearchId = id;
+
+    document.querySelectorAll(
+        ".research-node"
+    ).forEach(node => {
+        node.classList.toggle(
+            "selected",
+            node.dataset.researchId === id
+        );
+    });
+
+    const category = getCategory(
+        research.category
+    );
+
+    elements.emptyDetails.hidden = true;
+    elements.researchDetails.hidden = false;
+
+    const categoryElement =
+        document.getElementById("detailCategory");
+
+    categoryElement.textContent =
+        missing(category.name);
+
+    categoryElement.style.backgroundColor =
+        category.color;
+
+    categoryElement.style.color =
+        category.textColor;
+
+    document.getElementById(
+        "detailName"
+    ).textContent = missing(research.name);
+
+    document.getElementById(
+        "detailDescription"
+    ).textContent = missing(research.description);
+
+    document.getElementById(
+        "detailCost"
+    ).textContent = missing(research.cost);
+
+    document.getElementById(
+        "detailLaboratory"
+    ).textContent = missing(research.laboratory);
+
+    document.getElementById(
+        "detailCategoryName"
+    ).textContent = missing(research.category);
+
+    // Kutatási kép
+    const image =
+        document.getElementById("detailImage");
+
+    image.onerror = () => {
+        image.onerror = null;
+        image.src = CONFIG.fallbackImage;
+    };
+
+    image.src =
+        research.image || CONFIG.fallbackImage;
+
+    // Alapanyagok
+    const materials =
+        document.getElementById("detailMaterials");
+
+    materials.innerHTML = "";
+
+    if (
+        Array.isArray(research.materials) &&
+        research.materials.length > 0
+    ) {
+        research.materials.forEach(material => {
+            addListItem(materials, material);
+        });
+    } else {
+        addListItem(materials, "Adat hiányos");
+    }
+
+    // Előfeltételek
+    const prerequisites =
+        document.getElementById("detailPrerequisites");
+
+    prerequisites.innerHTML = "";
+
+    const prerequisiteIds =
+        treeEntry.prerequisite || [];
+
+    if (prerequisiteIds.length > 0) {
+        prerequisiteIds.forEach(parentId => {
+            const parent = getResearch(parentId);
+
+            addListItem(
+                prerequisites,
+                parent
+                    ? parent.name
+                    : "Adat hiányos"
+            );
+        });
+    } else {
+        addListItem(
+            prerequisites,
+            "Nincs előfeltétel – kezdő kutatás."
+        );
     }
 }
 
-@media (max-width: 760px) {
-    .topbar {
-        align-items: stretch;
-        flex-direction: column;
+// Listaelem létrehozása
+function addListItem(list, text) {
+    const li = document.createElement("li");
 
-        padding: 17px 20px;
-    }
+    li.textContent = text;
 
-    .tree-picker {
-        align-items: stretch;
-        flex-direction: column;
-        gap: 7px;
-    }
-
-    .tree-picker select {
-        width: 100%;
-    }
-
-    .layout {
-        display: flex;
-        flex-direction: column;
-
-        padding: 12px;
-    }
-
-    .tree-section,
-    .details-panel {
-        width: 100%;
-    }
-
-    .tree-viewport {
-        height: 520px;
-    }
-
-    .section-heading {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    #reloadButton {
-        width: 100%;
-    }
-
-    footer {
-        align-items: flex-start;
-        flex-direction: column;
-
-        padding: 15px 20px;
-    }
+    list.appendChild(li);
 }
 
-@media (max-width: 420px) {
-    .tree-section,
-    .details-panel {
-        padding: 12px;
+// Kutatási fa váltása
+elements.treeSelect.addEventListener(
+    "change",
+    event => {
+        selectedTreeId = event.target.value;
+
+        renderTree();
+    }
+);
+
+// Adatok újratöltése
+elements.reloadButton.addEventListener(
+    "click",
+    loadDatabase
+);
+
+// Átméretezéskor a vonalak újraszámolása
+window.addEventListener("resize", () => {
+    if (!database || !getCurrentTree()) {
+        return;
     }
 
-    .section-heading h2 {
-        font-size: 21px;
-    }
+    requestAnimationFrame(() => {
+        drawConnections(
+            getCurrentTree().researches || []
+        );
+    });
+});
 
-    .tree-viewport {
-        height: 460px;
-    }
-}
+// Indítás
+loadDatabase();
