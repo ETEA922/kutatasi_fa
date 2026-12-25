@@ -62,7 +62,6 @@ function getCurrentTree() {
 }
 
 // Fandom-adatok lekérése JSONP segítségével
-// Sikertelenség esetén a másik ismert API-útvonalat is megpróbálja.
 function loadWikiJsonp() {
     const apiUrls = [
         CONFIG.apiUrl,
@@ -109,7 +108,6 @@ function loadWikiJsonp() {
                 finished = true;
 
                 clearTimeout(timeout);
-
                 script.remove();
 
                 delete window[callbackName];
@@ -141,7 +139,6 @@ function loadWikiJsonp() {
         for (const apiUrl of apiUrls) {
             try {
                 return await tryEndpoint(apiUrl);
-
             } catch (error) {
                 lastError = error;
 
@@ -218,7 +215,6 @@ async function loadDatabase() {
             database.trees[0]?.id;
 
         renderTreePicker();
-
         renderTree();
 
         elements.status.textContent =
@@ -298,7 +294,6 @@ function renderTree() {
         "A kutatási fa elemei és kapcsolatai";
 
     elements.nodes.innerHTML = "";
-
     elements.connections.innerHTML = "";
 
     selectedResearchId = null;
@@ -333,9 +328,21 @@ function renderTree() {
         `0 0 ${maxX} ${maxY}`
     );
 
-    drawConnections(entries, positions);
+    elements.connections.setAttribute(
+        "width",
+        maxX
+    );
 
+    elements.connections.setAttribute(
+        "height",
+        maxY
+    );
+
+    // Először a csomópontok készülnek el.
     drawNodes(entries, positions);
+
+    // Csak ezután mérjük meg őket és rajzoljuk a vonalakat.
+    drawConnections(entries);
 
     elements.status.textContent =
         entries.length + " kutatás ebben a fában.";
@@ -348,9 +355,9 @@ function calculatePositions(entries) {
     );
 
     const depths = {};
-
     const visiting = new Set();
 
+    // A vízszintes oszlopok meghatározása
     function getDepth(id) {
         if (depths[id] !== undefined) {
             return depths[id];
@@ -382,7 +389,6 @@ function calculatePositions(entries) {
         }
 
         visiting.delete(id);
-
         depths[id] = depth;
 
         return depth;
@@ -392,31 +398,92 @@ function calculatePositions(entries) {
         getDepth(entry.researchId);
     });
 
-    const groups = {};
+    // Gyermekágak összegyűjtése
+    const children = {};
 
     entries.forEach(entry => {
-        const depth = depths[entry.researchId];
+        children[entry.researchId] = [];
+    });
 
-        if (!groups[depth]) {
-            groups[depth] = [];
+    entries.forEach(entry => {
+        (entry.prerequisite || []).forEach(parentId => {
+            if (children[parentId]) {
+                children[parentId].push(entry.researchId);
+            }
+        });
+    });
+
+    // Függőleges pozíciók kiszámítása
+    const leafPositions = {};
+    let nextLeaf = 0;
+
+    function getLeafPositions(id, path = new Set()) {
+        if (leafPositions[id]) {
+            return leafPositions[id];
         }
 
-        groups[depth].push(entry);
+        if (path.has(id)) {
+            return [nextLeaf++];
+        }
+
+        const nextPath = new Set(path);
+        nextPath.add(id);
+
+        const childIds = (children[id] || []).filter(
+            childId => !nextPath.has(childId)
+        );
+
+        if (childIds.length === 0) {
+            leafPositions[id] = [nextLeaf++];
+
+            return leafPositions[id];
+        }
+
+        let positions = [];
+
+        childIds.forEach(childId => {
+            positions = positions.concat(
+                getLeafPositions(childId, nextPath)
+            );
+        });
+
+        leafPositions[id] = positions;
+
+        return positions;
+    }
+
+    // Kezdőpontok megkeresése
+    const roots = entries.filter(entry =>
+        !(entry.prerequisite || []).some(
+            parentId => entryIds.has(parentId)
+        )
+    );
+
+    roots.forEach(entry => {
+        getLeafPositions(entry.researchId);
+    });
+
+    // Egyéb csomópontok biztonsági kezelése
+    entries.forEach(entry => {
+        if (!leafPositions[entry.researchId]) {
+            getLeafPositions(entry.researchId);
+        }
     });
 
     const positions = [];
 
-    Object.keys(groups).forEach(depthKey => {
-        const depth = Number(depthKey);
+    entries.forEach(entry => {
+        const id = entry.researchId;
+        const slots = leafPositions[id] || [nextLeaf++];
 
-        const group = groups[depth];
+        const averageSlot =
+            slots.reduce((sum, value) => sum + value, 0) /
+            slots.length;
 
-        group.forEach((entry, index) => {
-            positions.push({
-                id: entry.researchId,
-                x: 50 + depth * 250,
-                y: 50 + index * 120
-            });
+        positions.push({
+            id: id,
+            x: 50 + depths[id] * 250,
+            y: 50 + averageSlot * 120
         });
     });
 
@@ -424,28 +491,59 @@ function calculatePositions(entries) {
 }
 
 // Összekötő vonalak kirajzolása
-function drawConnections(entries, positions) {
+// A tényleges DOM-pozíciókból számol, ezért a vonalak
+// a csomópontok széléhez igazodnak.
+function drawConnections(entries) {
+    elements.connections.innerHTML = "";
+
+    const svgRect =
+        elements.connections.getBoundingClientRect();
+
     entries.forEach(entry => {
-        const target = positions.find(position =>
-            position.id === entry.researchId
+        const childNode = elements.nodes.querySelector(
+            `[data-research-id="${CSS.escape(entry.researchId)}"]`
         );
 
+        if (!childNode) {
+            return;
+        }
+
         (entry.prerequisite || []).forEach(parentId => {
-            const parent = positions.find(position =>
-                position.id === parentId
+            const parentNode = elements.nodes.querySelector(
+                `[data-research-id="${CSS.escape(parentId)}"]`
             );
 
-            if (!parent || !target) {
+            if (!parentNode) {
                 return;
             }
 
-            const startX = parent.x + 170;
-            const startY = parent.y + 29;
+            const parentRect =
+                parentNode.getBoundingClientRect();
 
-            const endX = target.x;
-            const endY = target.y + 29;
+            const childRect =
+                childNode.getBoundingClientRect();
 
-            const middleX = (startX + endX) / 2;
+            // A szülő jobb oldalának középpontja
+            const startX =
+                parentRect.right - svgRect.left;
+
+            const startY =
+                parentRect.top +
+                parentRect.height / 2 -
+                svgRect.top;
+
+            // A gyermek bal oldalának középpontja
+            const endX =
+                childRect.left - svgRect.left;
+
+            const endY =
+                childRect.top +
+                childRect.height / 2 -
+                svgRect.top;
+
+            // Derékszögű összekötés
+            const middleX =
+                startX + (endX - startX) / 2;
 
             const path = document.createElementNS(
                 "http://www.w3.org/2000/svg",
@@ -455,14 +553,19 @@ function drawConnections(entries, positions) {
             path.setAttribute(
                 "d",
                 `M ${startX} ${startY}
-                 C ${middleX} ${startY},
-                   ${middleX} ${endY},
-                   ${endX} ${endY}`
+                 H ${middleX}
+                 V ${endY}
+                 H ${endX}`
             );
 
             path.setAttribute(
                 "class",
                 "connection"
+            );
+
+            path.setAttribute(
+                "fill",
+                "none"
             );
 
             elements.connections.appendChild(path);
@@ -472,6 +575,8 @@ function drawConnections(entries, positions) {
 
 // Kutatási csomópontok kirajzolása
 function drawNodes(entries, positions) {
+    elements.nodes.innerHTML = "";
+
     entries.forEach(entry => {
         const research = getResearch(
             entry.researchId
@@ -485,6 +590,10 @@ function drawNodes(entries, positions) {
             item.id === entry.researchId
         );
 
+        if (!position) {
+            return;
+        }
+
         const category = getCategory(
             research.category
         );
@@ -492,7 +601,6 @@ function drawNodes(entries, positions) {
         const node = document.createElement("button");
 
         node.type = "button";
-
         node.className = "research-node";
 
         node.textContent = missing(research.name);
@@ -671,6 +779,19 @@ elements.reloadButton.addEventListener(
     "click",
     loadDatabase
 );
+
+// Ablak átméretezésekor a vonalak újrarajzolása
+window.addEventListener("resize", () => {
+    if (!database || !getCurrentTree()) {
+        return;
+    }
+
+    requestAnimationFrame(() => {
+        drawConnections(
+            getCurrentTree().researches || []
+        );
+    });
+});
 
 // Indítás
 loadDatabase();
