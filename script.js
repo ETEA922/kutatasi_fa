@@ -47,7 +47,7 @@ function getCategory(name) {
     };
 }
 
-// Kutatás megkeresése az azonosítója alapján
+// Kutatás megkeresése azonosító alapján
 function getResearch(id) {
     return database.researches.find(item =>
         item.id === id
@@ -152,7 +152,6 @@ function loadWikiJsonp() {
 
         throw new Error(
             "A Pinguána Wiki API egyik címe sem tölthető be. " +
-            "Lehetséges, hogy a Fandom blokkolja a külső API-kérést. " +
             (lastError ? lastError.message : "")
         );
     })();
@@ -317,15 +316,35 @@ function renderTree() {
     const maxY =
         Math.max(...positions.map(p => p.y)) + 150;
 
-    elements.treeCanvas.style.width =
-        maxX + "px";
+    elements.treeCanvas.style.position = "relative";
+    elements.treeCanvas.style.width = maxX + "px";
+    elements.treeCanvas.style.height = maxY + "px";
 
-    elements.treeCanvas.style.height =
-        maxY + "px";
+    // Az SVG és a csomópontok ugyanarra a vászonra kerülnek.
+    elements.connections.style.position = "absolute";
+    elements.connections.style.left = "0";
+    elements.connections.style.top = "0";
+    elements.connections.style.width = "100%";
+    elements.connections.style.height = "100%";
+    elements.connections.style.overflow = "visible";
+    elements.connections.style.pointerEvents = "none";
+    elements.connections.style.zIndex = "0";
+
+    elements.nodes.style.position = "absolute";
+    elements.nodes.style.left = "0";
+    elements.nodes.style.top = "0";
+    elements.nodes.style.width = "100%";
+    elements.nodes.style.height = "100%";
+    elements.nodes.style.zIndex = "1";
 
     elements.connections.setAttribute(
         "viewBox",
         `0 0 ${maxX} ${maxY}`
+    );
+
+    elements.connections.setAttribute(
+        "preserveAspectRatio",
+        "none"
     );
 
     elements.connections.setAttribute(
@@ -338,11 +357,12 @@ function renderTree() {
         maxY
     );
 
-    // Először a csomópontok készülnek el.
     drawNodes(entries, positions);
 
-    // Csak ezután mérjük meg őket és rajzoljuk a vonalakat.
-    drawConnections(entries);
+    // A vonalak csak a csomópontok létrehozása után készülnek.
+    requestAnimationFrame(() => {
+        drawConnections(entries);
+    });
 
     elements.status.textContent =
         entries.length + " kutatás ebben a fában.";
@@ -357,7 +377,6 @@ function calculatePositions(entries) {
     const depths = {};
     const visiting = new Set();
 
-    // A vízszintes oszlopok meghatározása
     function getDepth(id) {
         if (depths[id] !== undefined) {
             return depths[id];
@@ -398,7 +417,6 @@ function calculatePositions(entries) {
         getDepth(entry.researchId);
     });
 
-    // Gyermekágak összegyűjtése
     const children = {};
 
     entries.forEach(entry => {
@@ -413,7 +431,6 @@ function calculatePositions(entries) {
         });
     });
 
-    // Függőleges pozíciók kiszámítása
     const leafPositions = {};
     let nextLeaf = 0;
 
@@ -452,7 +469,6 @@ function calculatePositions(entries) {
         return positions;
     }
 
-    // Kezdőpontok megkeresése
     const roots = entries.filter(entry =>
         !(entry.prerequisite || []).some(
             parentId => entryIds.has(parentId)
@@ -463,7 +479,6 @@ function calculatePositions(entries) {
         getLeafPositions(entry.researchId);
     });
 
-    // Egyéb csomópontok biztonsági kezelése
     entries.forEach(entry => {
         if (!leafPositions[entry.researchId]) {
             getLeafPositions(entry.researchId);
@@ -490,15 +505,29 @@ function calculatePositions(entries) {
     return positions;
 }
 
+// SVG-koordinátává alakítja a képernyőn mért pontot.
+function screenPointToSvg(svg, screenX, screenY) {
+    const matrix = svg.getScreenCTM();
+
+    if (!matrix) {
+        return null;
+    }
+
+    const point = svg.createSVGPoint();
+
+    point.x = screenX;
+    point.y = screenY;
+
+    return point.matrixTransform(matrix.inverse());
+}
+
 // Összekötő vonalak kirajzolása
-// A tényleges DOM-pozíciókból számol, ezért a vonalak
-// a csomópontok széléhez igazodnak.
 function drawConnections(entries) {
-    elements.connections.innerHTML = "";
+    const svg = elements.connections;
 
-    const svgRect =
-        elements.connections.getBoundingClientRect();
+    svg.innerHTML = "";
 
+    // A képernyőn látható méretet és pozíciót használjuk.
     entries.forEach(entry => {
         const childNode = elements.nodes.querySelector(
             `[data-research-id="${CSS.escape(entry.researchId)}"]`
@@ -523,27 +552,26 @@ function drawConnections(entries) {
             const childRect =
                 childNode.getBoundingClientRect();
 
-            // A szülő jobb oldalának középpontja
-            const startX =
-                parentRect.right - svgRect.left;
+            // Szülő jobb szélének középpontja.
+            const start = screenPointToSvg(
+                svg,
+                parentRect.right,
+                parentRect.top + parentRect.height / 2
+            );
 
-            const startY =
-                parentRect.top +
-                parentRect.height / 2 -
-                svgRect.top;
+            // Gyermek bal szélének középpontja.
+            const end = screenPointToSvg(
+                svg,
+                childRect.left,
+                childRect.top + childRect.height / 2
+            );
 
-            // A gyermek bal oldalának középpontja
-            const endX =
-                childRect.left - svgRect.left;
+            if (!start || !end) {
+                return;
+            }
 
-            const endY =
-                childRect.top +
-                childRect.height / 2 -
-                svgRect.top;
-
-            // Derékszögű összekötés
-            const middleX =
-                startX + (endX - startX) / 2;
+            // Derékszögű összekötés.
+            const middleX = (start.x + end.x) / 2;
 
             const path = document.createElementNS(
                 "http://www.w3.org/2000/svg",
@@ -552,23 +580,22 @@ function drawConnections(entries) {
 
             path.setAttribute(
                 "d",
-                `M ${startX} ${startY}
-                 H ${middleX}
-                 V ${endY}
-                 H ${endX}`
+                [
+                    `M ${start.x} ${start.y}`,
+                    `H ${middleX}`,
+                    `V ${end.y}`,
+                    `H ${end.x}`
+                ].join(" ")
             );
 
-            path.setAttribute(
-                "class",
-                "connection"
-            );
+            path.setAttribute("class", "connection");
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke", "#8994a5");
+            path.setAttribute("stroke-width", "3");
+            path.setAttribute("stroke-linecap", "square");
+            path.setAttribute("stroke-linejoin", "round");
 
-            path.setAttribute(
-                "fill",
-                "none"
-            );
-
-            elements.connections.appendChild(path);
+            svg.appendChild(path);
         });
     });
 }
@@ -605,20 +632,15 @@ function drawNodes(entries, positions) {
 
         node.textContent = missing(research.name);
 
-        node.style.left =
-            position.x + "px";
+        node.style.position = "absolute";
+        node.style.left = position.x + "px";
+        node.style.top = position.y + "px";
+        node.style.zIndex = "2";
 
-        node.style.top =
-            position.y + "px";
+        node.style.backgroundColor = category.color;
+        node.style.color = category.textColor;
 
-        node.style.backgroundColor =
-            category.color;
-
-        node.style.color =
-            category.textColor;
-
-        node.dataset.researchId =
-            research.id;
+        node.dataset.researchId = research.id;
 
         node.addEventListener("click", () => {
             showResearch(research.id, entry);
@@ -631,7 +653,6 @@ function drawNodes(entries, positions) {
 // Üres adatlap megjelenítése
 function showEmptyDetails() {
     elements.emptyDetails.hidden = false;
-
     elements.researchDetails.hidden = true;
 }
 
@@ -659,7 +680,6 @@ function showResearch(id, treeEntry) {
     );
 
     elements.emptyDetails.hidden = true;
-
     elements.researchDetails.hidden = false;
 
     const categoryElement =
@@ -700,7 +720,6 @@ function showResearch(id, treeEntry) {
 
     image.onerror = () => {
         image.onerror = null;
-
         image.src = CONFIG.fallbackImage;
     };
 
@@ -721,10 +740,7 @@ function showResearch(id, treeEntry) {
             addListItem(materials, material);
         });
     } else {
-        addListItem(
-            materials,
-            "Adat hiányos"
-        );
+        addListItem(materials, "Adat hiányos");
     }
 
     // Előfeltételek
@@ -780,7 +796,7 @@ elements.reloadButton.addEventListener(
     loadDatabase
 );
 
-// Ablak átméretezésekor a vonalak újrarajzolása
+// Átméretezéskor a vonalak újraszámolása
 window.addEventListener("resize", () => {
     if (!database || !getCurrentTree()) {
         return;
