@@ -350,15 +350,15 @@ button:disabled {
 /* Laboratóriumszűrés miatti halványítás */
 
 .research-node.lab-dimmed {
-    filter: grayscale(0.65) brightness(0.65);
-    opacity: 0.22;
+    filter: grayscale(0.35) brightness(0.8);
+    opacity: 0.5;
 }
 
 /* Ha mindkét szűrés miatt halványítani kell */
 
 .research-node.path-dimmed.lab-dimmed {
-    filter: grayscale(0.85) brightness(0.5);
-    opacity: 0.12;
+    filter: grayscale(0.55) brightness(0.7);
+    opacity: 0.35;
 }
 
 /* Kiemelt kapcsolatok */
