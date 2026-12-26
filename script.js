@@ -592,7 +592,7 @@ function screenPointToSvg(svg, screenX, screenY) {
     return point.matrixTransform(matrix.inverse());
 }
 
-// Vonalak rajzolása, útvonalkiemeléssel
+// Vonalak rajzolása
 function drawConnections(entries) {
     const svg = elements.connections;
 
@@ -647,22 +647,37 @@ function drawConnections(entries) {
                 return;
             }
 
-            const middleX = (start.x + end.x) / 2;
-
             const path = document.createElementNS(
                 "http://www.w3.org/2000/svg",
                 "path"
             );
 
-            path.setAttribute(
-                "d",
-                [
+            // Ha a két csomópont közel azonos magasságban van,
+            // egyetlen egyenes vízszintes vonalat rajzolunk.
+            const isStraight =
+                Math.abs(start.y - end.y) <= 8;
+
+            let pathData;
+
+            if (isStraight) {
+                const averageY = (start.y + end.y) / 2;
+
+                pathData =
+                    `M ${start.x} ${averageY} ` +
+                    `L ${end.x} ${averageY}`;
+            } else {
+                // Eltérő magasság esetén marad a derékszögű kapcsolat.
+                const middleX = (start.x + end.x) / 2;
+
+                pathData = [
                     `M ${start.x} ${start.y}`,
                     `H ${middleX}`,
                     `V ${end.y}`,
                     `H ${end.x}`
-                ].join(" ")
-            );
+                ].join(" ");
+            }
+
+            path.setAttribute("d", pathData);
 
             const isHighlighted =
                 pathEdges.has(parentId + "->" + entry.researchId);
@@ -738,7 +753,8 @@ function drawNodes(entries, positions) {
 
         node.dataset.researchId = research.id;
 
-        node.addEventListener("click", () => {
+        node.addEventListener("click", event => {
+            event.stopPropagation();
             showResearch(research.id, entry);
         });
 
@@ -775,6 +791,18 @@ function updatePathHighlight(entries) {
     });
 
     drawConnections(entries);
+}
+
+// Kijelölés megszüntetése
+function clearSelection() {
+    selectedResearchId = null;
+    highlightedPath = [];
+
+    const tree = getCurrentTree();
+    const entries = tree?.researches || [];
+
+    updatePathHighlight(entries);
+    showEmptyDetails();
 }
 
 // Üres adatlap
@@ -840,14 +868,12 @@ function showResearch(id, treeEntry) {
         research.description
     );
 
-    // Kutatási idő – üres adat esetén is megjelenik az "Adat hiányos".
     setTextField(
         "detailTime",
         "detailTimeGroup",
         research.researchTime
     );
 
-    // Kutatási feltétel – üres adat esetén is megjelenik az "Adat hiányos".
     setTextField(
         "detailCondition",
         "detailConditionGroup",
@@ -957,6 +983,16 @@ function addListItem(list, text) {
     li.textContent = text;
     list.appendChild(li);
 }
+
+// Kattintás a kutatási fa üres területére:
+// megszünteti a kijelölést.
+elements.treeCanvas.addEventListener("click", event => {
+    if (event.target.closest(".research-node")) {
+        return;
+    }
+
+    clearSelection();
+});
 
 // Kutatási fa váltása
 elements.treeSelect.addEventListener(
