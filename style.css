@@ -66,8 +66,13 @@ button {
     cursor: pointer;
 }
 
-button:hover {
+button:hover:not(:disabled) {
     border-color: var(--accent);
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .layout {
@@ -135,6 +140,7 @@ button:hover {
     stroke: #71819b;
     stroke-width: 3;
     opacity: 0.8;
+    transition: opacity 0.15s;
 }
 
 .nodes {
@@ -161,7 +167,8 @@ button:hover {
         transform 0.15s,
         outline 0.15s,
         opacity 0.15s,
-        filter 0.15s;
+        filter 0.15s,
+        box-shadow 0.15s;
 }
 
 .research-node:hover {
@@ -174,6 +181,7 @@ button:hover {
 }
 
 .details-panel {
+    min-width: 0;
     padding: 24px;
     background: var(--panel);
     border-left: 1px solid var(--border);
@@ -214,6 +222,7 @@ button:hover {
 
 .details-panel h2 {
     margin-top: 18px;
+    overflow-wrap: anywhere;
 }
 
 .detail-group {
@@ -232,6 +241,7 @@ button:hover {
 .detail-group li {
     line-height: 1.5;
     font-size: 14px;
+    overflow-wrap: anywhere;
 }
 
 .detail-group ul {
@@ -294,11 +304,14 @@ button:hover {
     border-radius: 8px;
     cursor: pointer;
     font-size: 14px;
-    transition: border-color 0.15s;
+    transition:
+        border-color 0.15s,
+        background 0.15s;
 }
 
 .laboratory-option:hover {
     border-color: var(--accent);
+    background: #303c50;
 }
 
 .laboratory-option input {
@@ -307,6 +320,10 @@ button:hover {
     margin: 0;
     accent-color: var(--accent);
     cursor: pointer;
+}
+
+.laboratory-option span {
+    overflow-wrap: anywhere;
 }
 
 .laboratory-empty {
@@ -337,16 +354,22 @@ button:hover {
     opacity: 0.22;
 }
 
+/* Ha mindkét szűrés miatt halványítani kell */
+
 .research-node.path-dimmed.lab-dimmed {
-    filter: grayscale(0.75) brightness(0.55);
+    filter: grayscale(0.85) brightness(0.5);
     opacity: 0.12;
 }
+
+/* Kiemelt kapcsolatok */
 
 .connection-highlighted {
     stroke: #f0a52b !important;
     stroke-width: 6px !important;
     filter: drop-shadow(0 0 3px rgba(240, 165, 43, 0.55));
 }
+
+/* Halványított kapcsolatok */
 
 .connection-dimmed {
     opacity: 0.12 !important;
@@ -365,6 +388,8 @@ footer {
 [hidden] {
     display: none !important;
 }
+
+/* Kisebb képernyők */
 
 @media (max-width: 1100px) {
     .layout {
@@ -403,6 +428,10 @@ footer {
     .tree-section,
     .details-panel {
         padding: 15px;
+    }
+
+    .tree-viewport {
+        min-height: 450px;
     }
 
     .laboratory-filter {
