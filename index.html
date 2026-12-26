@@ -22,96 +22,131 @@
         </div>
     </header>
 
-    <main class="layout">
-        <section class="tree-section">
-            <div class="section-heading">
+    <main>
+        <div class="layout">
+            <section class="tree-section">
+                <div class="section-heading">
+                    <div>
+                        <h2 id="treeTitle">E.T.É.Á.</h2>
+                        <p id="treeDescription">Kutatási hálózat</p>
+                    </div>
+
+                    <button id="reloadButton" type="button">
+                        Adatok frissítése
+                    </button>
+                </div>
+
+                <div id="status" class="status">
+                    Kutatási adatok betöltése...
+                </div>
+
+                <div id="treeViewport" class="tree-viewport">
+                    <div id="treeCanvas" class="tree-canvas">
+                        <svg id="connections" class="connections"></svg>
+                        <div id="nodes" class="nodes"></div>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="details-panel">
+                <div id="emptyDetails" class="empty-details">
+                    <div class="empty-icon">⌖</div>
+
+                    <h2>Válassz egy kutatást!</h2>
+
+                    <p>
+                        Kattints a kutatási fa valamelyik elemére,
+                        hogy megjelenjenek a részletei.
+                    </p>
+                </div>
+
+                <article id="researchDetails" hidden>
+                    <div id="detailCategory" class="detail-category"></div>
+
+                    <img
+                        id="detailImage"
+                        class="detail-image"
+                        src="assets/404_ERROR.png"
+                        alt="Kutatás képe"
+                    >
+
+                    <h2 id="detailName"></h2>
+
+                    <section class="detail-group" id="detailDescriptionGroup">
+                        <h3>Leírás</h3>
+                        <p id="detailDescription"></p>
+                    </section>
+
+                    <section class="detail-group" id="detailTimeGroup">
+                        <h3>Kutatási idő</h3>
+                        <p id="detailTime"></p>
+                    </section>
+
+                    <section class="detail-group" id="detailConditionGroup">
+                        <h3>Kutatási feltétel</h3>
+                        <p id="detailCondition"></p>
+                    </section>
+
+                    <section class="detail-group" id="detailCostGroup">
+                        <h3>Kutatási ár</h3>
+                        <p id="detailCost"></p>
+                    </section>
+
+                    <section class="detail-group" id="detailMaterialsGroup">
+                        <h3>Szükséges alapanyagok</h3>
+                        <ul id="detailMaterials"></ul>
+                    </section>
+
+                    <section class="detail-group" id="detailIdealLaboratoryGroup">
+                        <h3>Ideális laboratórium</h3>
+                        <ul id="detailIdealLaboratory"></ul>
+                    </section>
+
+                    <section class="detail-group" id="detailUsableLaboratoryGroup">
+                        <h3>Használható laboratórium</h3>
+                        <ul id="detailUsableLaboratory"></ul>
+                    </section>
+
+                    <section class="detail-group" id="detailPrerequisitesGroup">
+                        <h3>Előfeltétel ebben a fában</h3>
+                        <ul id="detailPrerequisites"></ul>
+                    </section>
+
+                    <section class="detail-group" id="detailCategoryGroup">
+                        <h3>Kategória</h3>
+                        <p id="detailCategoryName"></p>
+                    </section>
+                </article>
+            </aside>
+        </div>
+
+        <section id="laboratoryFilter" class="laboratory-filter">
+            <div class="laboratory-filter-heading">
                 <div>
-                    <h2 id="treeTitle">E.T.É.Á.</h2>
-                    <p id="treeDescription">Kutatási hálózat</p>
+                    <h2>Laboratóriumok</h2>
+                    <p>
+                        A jelölőnégyzetekkel szűrheted a kutatásokat
+                        a hozzájuk tartozó laboratóriumok alapján.
+                    </p>
                 </div>
 
-                <button id="reloadButton" type="button">
-                    Adatok frissítése
-                </button>
-            </div>
+                <div class="laboratory-filter-actions">
+                    <button id="selectAllLaboratories" type="button">
+                        Mind kijelölése
+                    </button>
 
-            <div id="status" class="status">
-                Kutatási adatok betöltése...
-            </div>
-
-            <div id="treeViewport" class="tree-viewport">
-                <div id="treeCanvas" class="tree-canvas">
-                    <svg id="connections" class="connections"></svg>
-                    <div id="nodes" class="nodes"></div>
+                    <button id="clearAllLaboratories" type="button">
+                        Kijelölés törlése
+                    </button>
                 </div>
             </div>
-        </section>
 
-        <aside class="details-panel">
-            <div id="emptyDetails" class="empty-details">
-                <div class="empty-icon">⌖</div>
-
-                <h2>Válassz egy kutatást!</h2>
-
-                <p>
-                    Kattints a kutatási fa valamelyik elemére,
-                    hogy megjelenjenek a részletei.
+            <div id="laboratoryList" class="laboratory-list">
+                <p class="laboratory-empty">
+                    Laboratóriumok betöltése...
                 </p>
             </div>
-
-            <article id="researchDetails" hidden>
-                <div id="detailCategory" class="detail-category"></div>
-
-                <img
-                    id="detailImage"
-                    class="detail-image"
-                    src="assets/404_ERROR.png"
-                    alt="Kutatás képe"
-                >
-
-                <h2 id="detailName"></h2>
-
-                <section class="detail-group" id="detailDescriptionGroup">
-                    <h3>Leírás</h3>
-                    <p id="detailDescription"></p>
-                </section>
-
-                <section class="detail-group" id="detailTimeGroup">
-                    <h3>Kutatási idő</h3>
-                    <p id="detailTime"></p>
-                </section>
-
-                <section class="detail-group" id="detailConditionGroup">
-                    <h3>Kutatási feltétel</h3>
-                    <p id="detailCondition"></p>
-                </section>
-
-                <section class="detail-group" id="detailCostGroup">
-                    <h3>Kutatási ár</h3>
-                    <p id="detailCost"></p>
-                </section>
-
-                <section class="detail-group" id="detailMaterialsGroup">
-                    <h3>Szükséges alapanyagok</h3>
-                    <ul id="detailMaterials"></ul>
-                </section>
-
-                <section class="detail-group" id="detailLaboratoryGroup">
-                    <h3>Szükséges labor</h3>
-                    <p id="detailLaboratory"></p>
-                </section>
-
-                <section class="detail-group" id="detailPrerequisitesGroup">
-                    <h3>Előfeltétel ebben a fában</h3>
-                    <ul id="detailPrerequisites"></ul>
-                </section>
-
-                <section class="detail-group" id="detailCategoryGroup">
-                    <h3>Kategória</h3>
-                    <p id="detailCategoryName"></p>
-                </section>
-            </article>
-        </aside>
+        </section>
     </main>
 
     <footer>
