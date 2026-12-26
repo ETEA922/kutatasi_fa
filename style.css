@@ -1,3 +1,4 @@
+
 :root {
     --background: #11151d;
     --panel: #1b2230;
@@ -156,7 +157,11 @@ button:hover {
     text-align: center;
     cursor: pointer;
     box-shadow: 0 5px 15px rgba(0,0,0,0.25);
-    transition: transform 0.15s, outline 0.15s;
+    transition:
+        transform 0.15s,
+        outline 0.15s,
+        opacity 0.15s,
+        filter 0.15s;
 }
 
 .research-node:hover {
@@ -233,6 +238,120 @@ button:hover {
     padding-left: 20px;
 }
 
+/* Laboratóriumválasztó panel */
+
+.laboratory-filter {
+    margin: 24px;
+    padding: 22px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.laboratory-filter-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
+.laboratory-filter-heading h2 {
+    margin: 0 0 7px;
+    font-size: 19px;
+}
+
+.laboratory-filter-heading p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.laboratory-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.laboratory-filter-actions button {
+    white-space: nowrap;
+}
+
+.laboratory-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.laboratory-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 13px;
+    background: var(--panel-light);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: border-color 0.15s;
+}
+
+.laboratory-option:hover {
+    border-color: var(--accent);
+}
+
+.laboratory-option input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.laboratory-empty {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+/* Legrövidebb útvonal kiemelése */
+
+.research-node.path-highlighted {
+    outline: 4px solid #f0a52b;
+    outline-offset: 4px;
+    box-shadow:
+        0 0 0 7px rgba(240, 165, 43, 0.22),
+        0 5px 12px rgba(45, 30, 12, 0.25);
+    z-index: 5 !important;
+}
+
+.research-node.path-dimmed {
+    filter: grayscale(0.55) brightness(0.8);
+    opacity: 0.42;
+}
+
+/* Laboratóriumszűrés miatti halványítás */
+
+.research-node.lab-dimmed {
+    filter: grayscale(0.65) brightness(0.65);
+    opacity: 0.22;
+}
+
+.research-node.path-dimmed.lab-dimmed {
+    filter: grayscale(0.75) brightness(0.55);
+    opacity: 0.12;
+}
+
+.connection-highlighted {
+    stroke: #f0a52b !important;
+    stroke-width: 6px !important;
+    filter: drop-shadow(0 0 3px rgba(240, 165, 43, 0.55));
+}
+
+.connection-dimmed {
+    opacity: 0.12 !important;
+}
+
 footer {
     display: flex;
     justify-content: space-between;
@@ -245,6 +364,17 @@ footer {
 
 [hidden] {
     display: none !important;
+}
+
+@media (max-width: 1100px) {
+    .layout {
+        grid-template-columns: minmax(0, 1fr) 320px;
+    }
+
+    .laboratory-filter-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
 }
 
 @media (max-width: 900px) {
@@ -274,30 +404,21 @@ footer {
     .details-panel {
         padding: 15px;
     }
-}
 
-/* Legrövidebb kutatási útvonal kiemelése */
+    .laboratory-filter {
+        margin: 15px;
+        padding: 15px;
+    }
 
-.research-node.path-highlighted {
-    outline: 4px solid #f0a52b;
-    outline-offset: 4px;
+    .laboratory-filter-actions {
+        width: 100%;
+    }
 
-    filter: brightness(1.12);
+    .laboratory-filter-actions button {
+        flex: 1;
+    }
 
-    box-shadow:
-        0 0 0 7px rgba(240, 165, 43, 0.22),
-        0 5px 12px rgba(45, 30, 12, 0.25);
-
-    z-index: 5 !important;
-}
-
-.research-node.path-dimmed {
-    filter: grayscale(0.55) brightness(0.8);
-    opacity: 0.42;
-}
-
-.connection-highlighted {
-    stroke: #f0a52b !important;
-    stroke-width: 6px !important;
-    filter: drop-shadow(0 0 3px rgba(240, 165, 43, 0.55));
+    footer {
+        flex-direction: column;
+    }
 }
