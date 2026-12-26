@@ -577,7 +577,6 @@ function renderTree() {
     drawNodes(entries, positions);
 
     requestAnimationFrame(() => {
-        drawConnections(entries);
         updatePathHighlight(entries);
         applyLaboratoryFilter();
     });
@@ -861,16 +860,9 @@ function drawConnections(entries) {
                 "path"
             );
 
-            const isHighlighted =
-                pathEdges.has(parentId + "->" + entry.researchId);
-
             let pathData;
 
-            if (isHighlighted) {
-                // A kijelölt útvonal minden kapcsolata egyetlen egyenes.
-                pathData =
-                    `M ${start.x} ${start.y} L ${end.x} ${end.y}`;
-            } else if (Math.abs(start.y - end.y) < 1) {
+            if (Math.abs(start.y - end.y) < 1) {
                 pathData =
                     `M ${start.x} ${start.y} H ${end.x}`;
             } else {
@@ -885,6 +877,9 @@ function drawConnections(entries) {
             }
 
             path.setAttribute("d", pathData);
+
+            const isHighlighted =
+                pathEdges.has(parentId + "->" + entry.researchId);
 
             path.setAttribute(
                 "class",
@@ -976,6 +971,9 @@ function drawNodes(entries, positions) {
 
         node.dataset.researchId = research.id;
 
+        // Eltároljuk az eredeti függőleges pozíciót.
+        node.dataset.originalTop = position.y;
+
         node.addEventListener("click", event => {
             event.stopPropagation();
             showResearch(research.id, entry);
@@ -985,14 +983,50 @@ function drawNodes(entries, positions) {
     });
 }
 
-// Kiemelés frissítése
+// Kiemelés frissítése és a kijelölt útvonal vízszintbe igazítása
 
 function updatePathHighlight(entries) {
-    const nodes = elements.nodes.querySelectorAll(
-        ".research-node"
-    );
+    const nodes = [
+        ...elements.nodes.querySelectorAll(".research-node")
+    ];
 
     const pathSet = new Set(highlightedPath);
+
+    // Először minden csomópontot visszaállítunk
+    // az eredeti függőleges pozíciójára.
+    nodes.forEach(node => {
+        node.style.top = node.dataset.originalTop + "px";
+    });
+
+    // Megkeressük a kijelölt útvonal csomópontjait.
+    const pathNodes = nodes.filter(node =>
+        pathSet.has(node.dataset.researchId)
+    );
+
+    // A kijelölt útvonal közös vízszintes középvonala.
+    if (pathNodes.length > 1) {
+        const centerPositions = pathNodes.map(node => {
+            const originalTop =
+                Number(node.dataset.originalTop);
+
+            return originalTop + node.offsetHeight / 2;
+        });
+
+        const commonCenter =
+            centerPositions.reduce(
+                (sum, value) => sum + value,
+                0
+            ) / centerPositions.length;
+
+        // Minden kijelölt csomópontot ugyanarra
+        // a vízszintes középvonalra igazítunk.
+        pathNodes.forEach(node => {
+            const newTop =
+                commonCenter - node.offsetHeight / 2;
+
+            node.style.top = newTop + "px";
+        });
+    }
 
     nodes.forEach(node => {
         const id = node.dataset.researchId;
@@ -1014,6 +1048,7 @@ function updatePathHighlight(entries) {
         );
     });
 
+    // A vonalakat csak a csomópontok igazítása után rajzoljuk újra.
     drawConnections(entries);
 }
 
