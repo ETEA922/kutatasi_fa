@@ -23,6 +23,14 @@ const elements = {
     lastUpdated: document.getElementById("lastUpdated")
 };
 
+// ZERO ellenőrzése
+function isZero(value) {
+    return (
+        typeof value === "string" &&
+        value.trim().toUpperCase() === "ZERO"
+    );
+}
+
 // Hiányzó adatok kezelése
 function missing(value) {
     if (
@@ -59,6 +67,33 @@ function getCurrentTree() {
     return database.trees.find(tree =>
         tree.id === selectedTreeId
     );
+}
+
+// Egy adatlapcsoport megjelenítése vagy elrejtése
+function setGroup(groupId, visible) {
+    const group = document.getElementById(groupId);
+
+    if (group) {
+        group.hidden = !visible;
+    }
+}
+
+// Egyszerű szöveges mező kezelése
+function setTextField(elementId, groupId, value) {
+    const element = document.getElementById(elementId);
+
+    if (!element) {
+        return;
+    }
+
+    if (isZero(value)) {
+        element.textContent = "";
+        setGroup(groupId, false);
+        return;
+    }
+
+    element.textContent = missing(value);
+    setGroup(groupId, true);
 }
 
 // Fandom-adatok lekérése JSONP segítségével
@@ -320,7 +355,6 @@ function renderTree() {
     elements.treeCanvas.style.width = maxX + "px";
     elements.treeCanvas.style.height = maxY + "px";
 
-    // Az SVG és a csomópontok ugyanarra a vászonra kerülnek.
     elements.connections.style.position = "absolute";
     elements.connections.style.left = "0";
     elements.connections.style.top = "0";
@@ -347,19 +381,11 @@ function renderTree() {
         "none"
     );
 
-    elements.connections.setAttribute(
-        "width",
-        maxX
-    );
-
-    elements.connections.setAttribute(
-        "height",
-        maxY
-    );
+    elements.connections.setAttribute("width", maxX);
+    elements.connections.setAttribute("height", maxY);
 
     drawNodes(entries, positions);
 
-    // A vonalak csak a csomópontok létrehozása után készülnek.
     requestAnimationFrame(() => {
         drawConnections(entries);
     });
@@ -505,7 +531,7 @@ function calculatePositions(entries) {
     return positions;
 }
 
-// SVG-koordinátává alakítja a képernyőn mért pontot.
+// SVG-koordinátává alakítás
 function screenPointToSvg(svg, screenX, screenY) {
     const matrix = svg.getScreenCTM();
 
@@ -527,7 +553,6 @@ function drawConnections(entries) {
 
     svg.innerHTML = "";
 
-    // A képernyőn látható méretet és pozíciót használjuk.
     entries.forEach(entry => {
         const childNode = elements.nodes.querySelector(
             `[data-research-id="${CSS.escape(entry.researchId)}"]`
@@ -552,14 +577,12 @@ function drawConnections(entries) {
             const childRect =
                 childNode.getBoundingClientRect();
 
-            // Szülő jobb szélének középpontja.
             const start = screenPointToSvg(
                 svg,
                 parentRect.right,
                 parentRect.top + parentRect.height / 2
             );
 
-            // Gyermek bal szélének középpontja.
             const end = screenPointToSvg(
                 svg,
                 childRect.left,
@@ -570,7 +593,6 @@ function drawConnections(entries) {
                 return;
             }
 
-            // Derékszögű összekötés.
             const middleX = (start.x + end.x) / 2;
 
             const path = document.createElementNS(
@@ -629,7 +651,6 @@ function drawNodes(entries, positions) {
 
         node.type = "button";
         node.className = "research-node";
-
         node.textContent = missing(research.name);
 
         node.style.position = "absolute";
@@ -675,56 +696,91 @@ function showResearch(id, treeEntry) {
         );
     });
 
-    const category = getCategory(
-        research.category
-    );
-
     elements.emptyDetails.hidden = true;
     elements.researchDetails.hidden = false;
 
+    // Kategória
+    const category = getCategory(research.category);
     const categoryElement =
         document.getElementById("detailCategory");
 
-    categoryElement.textContent =
-        missing(category.name);
+    if (isZero(research.category)) {
+        categoryElement.hidden = true;
+    } else {
+        categoryElement.hidden = false;
+        categoryElement.textContent = missing(category.name);
+        categoryElement.style.backgroundColor = category.color;
+        categoryElement.style.color = category.textColor;
+    }
 
-    categoryElement.style.backgroundColor =
-        category.color;
-
-    categoryElement.style.color =
-        category.textColor;
-
-    document.getElementById(
-        "detailName"
-    ).textContent = missing(research.name);
-
-    document.getElementById(
-        "detailDescription"
-    ).textContent = missing(research.description);
-
-    document.getElementById(
-        "detailCost"
-    ).textContent = missing(research.cost);
-
-    document.getElementById(
-        "detailLaboratory"
-    ).textContent = missing(research.laboratory);
+    setGroup(
+        "detailCategoryGroup",
+        !isZero(research.category)
+    );
 
     document.getElementById(
         "detailCategoryName"
     ).textContent = missing(research.category);
 
+    // Kutatás neve
+    document.getElementById(
+        "detailName"
+    ).textContent = missing(research.name);
+
+    // Leírás
+    setTextField(
+        "detailDescription",
+        "detailDescriptionGroup",
+        research.description
+    );
+
+    // Kutatási idő
+    setTextField(
+        "detailTime",
+        "detailTimeGroup",
+        research.researchTime
+    );
+
+    // Különálló feltétel
+    setTextField(
+        "detailCondition",
+        "detailConditionGroup",
+        research.condition
+    );
+
+    // Kutatási ár
+    setTextField(
+        "detailCost",
+        "detailCostGroup",
+        research.cost
+    );
+
+    // Szükséges labor
+    setTextField(
+        "detailLaboratory",
+        "detailLaboratoryGroup",
+        research.laboratory
+    );
+
     // Kutatási kép
     const image =
         document.getElementById("detailImage");
 
-    image.onerror = () => {
+    if (isZero(research.image)) {
+        image.hidden = true;
+        image.removeAttribute("src");
         image.onerror = null;
-        image.src = CONFIG.fallbackImage;
-    };
+    } else {
+        image.hidden = false;
 
-    image.src =
-        research.image || CONFIG.fallbackImage;
+        image.onerror = () => {
+            image.onerror = null;
+            image.src = CONFIG.fallbackImage;
+        };
+
+        image.src =
+            research.image || CONFIG.fallbackImage;
+    }
 
     // Alapanyagok
     const materials =
@@ -732,18 +788,36 @@ function showResearch(id, treeEntry) {
 
     materials.innerHTML = "";
 
-    if (
-        Array.isArray(research.materials) &&
-        research.materials.length > 0
-    ) {
-        research.materials.forEach(material => {
-            addListItem(materials, material);
-        });
+    if (isZero(research.materials)) {
+        setGroup("detailMaterialsGroup", false);
     } else {
-        addListItem(materials, "Adat hiányos");
+        const materialList =
+            Array.isArray(research.materials)
+                ? research.materials.filter(
+                    material => !isZero(material)
+                )
+                : [];
+
+        if (materialList.length === 0) {
+            if (
+                Array.isArray(research.materials) &&
+                research.materials.length > 0
+            ) {
+                setGroup("detailMaterialsGroup", false);
+            } else {
+                addListItem(materials, "Adat hiányos");
+                setGroup("detailMaterialsGroup", true);
+            }
+        } else {
+            materialList.forEach(material => {
+                addListItem(materials, material);
+            });
+
+            setGroup("detailMaterialsGroup", true);
+        }
     }
 
-    // Előfeltételek
+    // Kutatási fa előfeltétele
     const prerequisites =
         document.getElementById("detailPrerequisites");
 
@@ -759,7 +833,7 @@ function showResearch(id, treeEntry) {
             addListItem(
                 prerequisites,
                 parent
-                    ? parent.name
+                    ? missing(parent.name)
                     : "Adat hiányos"
             );
         });
@@ -769,6 +843,8 @@ function showResearch(id, treeEntry) {
             "Nincs előfeltétel – kezdő kutatás."
         );
     }
+
+    setGroup("detailPrerequisitesGroup", true);
 }
 
 // Listaelem létrehozása
