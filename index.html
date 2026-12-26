@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="hu">
 <head>
@@ -28,6 +29,7 @@
                     <h2 id="treeTitle">E.T.É.Á.</h2>
                     <p id="treeDescription">Kutatási hálózat</p>
                 </div>
+
                 <button id="reloadButton" type="button">
                     Adatok frissítése
                 </button>
@@ -48,7 +50,9 @@
         <aside class="details-panel">
             <div id="emptyDetails" class="empty-details">
                 <div class="empty-icon">⌖</div>
+
                 <h2>Válassz egy kutatást!</h2>
+
                 <p>
                     Kattints a kutatási fa valamelyik elemére,
                     hogy megjelenjenek a részletei.
@@ -67,32 +71,42 @@
 
                 <h2 id="detailName"></h2>
 
-                <section class="detail-group">
+                <section class="detail-group" id="detailDescriptionGroup">
                     <h3>Leírás</h3>
                     <p id="detailDescription"></p>
                 </section>
 
-                <section class="detail-group">
+                <section class="detail-group" id="detailTimeGroup">
+                    <h3>Kutatási idő</h3>
+                    <p id="detailTime"></p>
+                </section>
+
+                <section class="detail-group" id="detailConditionGroup">
+                    <h3>Különálló feltétel</h3>
+                    <p id="detailCondition"></p>
+                </section>
+
+                <section class="detail-group" id="detailCostGroup">
                     <h3>Kutatási ár</h3>
                     <p id="detailCost"></p>
                 </section>
 
-                <section class="detail-group">
+                <section class="detail-group" id="detailMaterialsGroup">
                     <h3>Szükséges alapanyagok</h3>
                     <ul id="detailMaterials"></ul>
                 </section>
 
-                <section class="detail-group">
+                <section class="detail-group" id="detailLaboratoryGroup">
                     <h3>Szükséges labor</h3>
                     <p id="detailLaboratory"></p>
                 </section>
 
-                <section class="detail-group">
+                <section class="detail-group" id="detailPrerequisitesGroup">
                     <h3>Előfeltétel ebben a fában</h3>
                     <ul id="detailPrerequisites"></ul>
                 </section>
 
-                <section class="detail-group">
+                <section class="detail-group" id="detailCategoryGroup">
                     <h3>Kategória</h3>
                     <p id="detailCategoryName"></p>
                 </section>
