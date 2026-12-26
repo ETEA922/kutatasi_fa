@@ -32,6 +32,8 @@ const elements = {
     clearAllLaboratories: document.getElementById("clearAllLaboratories")
 };
 
+// Alapvető segédfüggvények
+
 function isZero(value) {
     return (
         typeof value === "string" &&
@@ -39,20 +41,21 @@ function isZero(value) {
     );
 }
 
-function missing(value) {
-    if (
+function isMissing(value) {
+    return (
         value === undefined ||
         value === null ||
-        value === ""
-    ) {
-        return "Adat hiányos";
-    }
+        value === "" ||
+        (typeof value === "string" && value.trim() === "")
+    );
+}
 
-    return value;
+function missing(value) {
+    return isMissing(value) ? "Adat hiányos" : value;
 }
 
 function getCategory(name) {
-    return database.categories.find(category =>
+    return (database.categories || []).find(category =>
         category.name === name
     ) || {
         name: name || "Hadászati fejlesztés",
@@ -106,8 +109,13 @@ function setTextField(elementId, groupId, value) {
     setGroup(groupId, true);
 }
 
+// Laboradatok kezelése
+
 function normalizeLaboratories(value) {
-    if (isZero(value) || value === undefined || value === null) {
+    if (
+        isZero(value) ||
+        isMissing(value)
+    ) {
         return [];
     }
 
@@ -122,7 +130,160 @@ function normalizeLaboratories(value) {
         .map(item => item.trim());
 }
 
-// Fandom JSONP
+// A laborokat csak az aktuális kutatási fából gyűjtjük ki.
+
+function collectLaboratories() {
+    const tree = getCurrentTree();
+    const laboratories = new Set();
+
+    if (!tree) {
+        allLaboratories = [];
+        selectedLaboratories.clear();
+        return;
+    }
+
+    (tree.researches || []).forEach(entry => {
+        const research = getResearch(entry.researchId);
+
+        if (!research) {
+            return;
+        }
+
+        normalizeLaboratories(
+            research.idealLaboratory
+        ).forEach(laboratory => {
+            laboratories.add(laboratory);
+        });
+
+        normalizeLaboratories(
+            research.usableLaboratory
+        ).forEach(laboratory => {
+            laboratories.add(laboratory);
+        });
+    });
+
+    allLaboratories = [...laboratories].sort(
+        (a, b) => a.localeCompare(b, "hu")
+    );
+
+    // Minden labor alapértelmezésben kijelölt.
+    selectedLaboratories = new Set(allLaboratories);
+}
+
+// Laboratóriumlista kirajzolása
+
+function renderLaboratoryFilter() {
+    elements.laboratoryList.innerHTML = "";
+
+    if (allLaboratories.length === 0) {
+        elements.laboratoryFilter.hidden = true;
+        return;
+    }
+
+    elements.laboratoryFilter.hidden = false;
+
+    allLaboratories.forEach((laboratory, index) => {
+        const label = document.createElement("label");
+        label.className = "laboratory-option";
+
+        const checkbox = document.createElement("input");
+
+        checkbox.type = "checkbox";
+        checkbox.checked = selectedLaboratories.has(laboratory);
+        checkbox.value = laboratory;
+        checkbox.id = "laboratory-checkbox-" + index;
+
+        checkbox.addEventListener("change", () => {
+            if (checkbox.checked) {
+                selectedLaboratories.add(laboratory);
+            } else {
+                selectedLaboratories.delete(laboratory);
+            }
+
+            applyLaboratoryFilter();
+        });
+
+        const text = document.createElement("span");
+        text.textContent = laboratory;
+
+        label.appendChild(checkbox);
+        label.appendChild(text);
+
+        elements.laboratoryList.appendChild(label);
+    });
+
+    applyLaboratoryFilter();
+}
+
+// Minden labor kijelölése
+
+function selectAllLaboratories() {
+    selectedLaboratories = new Set(allLaboratories);
+
+    renderLaboratoryFilter();
+    applyLaboratoryFilter();
+}
+
+// Minden labor kijelölésének törlése
+
+function clearAllLaboratories() {
+    selectedLaboratories.clear();
+
+    renderLaboratoryFilter();
+    applyLaboratoryFilter();
+}
+
+// Megnézi, hogy egy kutatás laborjai közül van-e kijelölt.
+
+function hasSelectedLaboratory(research) {
+    const researchLaboratories = [
+        ...normalizeLaboratories(research.idealLaboratory),
+        ...normalizeLaboratories(research.usableLaboratory)
+    ];
+
+    // Ha nincs ismert labor, ne halványítsuk el.
+    if (researchLaboratories.length === 0) {
+        return true;
+    }
+
+    return researchLaboratories.some(laboratory =>
+        selectedLaboratories.has(laboratory)
+    );
+}
+
+// Laboratóriumszűrés alkalmazása
+
+function applyLaboratoryFilter() {
+    const nodes = elements.nodes.querySelectorAll(
+        ".research-node"
+    );
+
+    nodes.forEach(node => {
+        const research = getResearch(
+            node.dataset.researchId
+        );
+
+        if (!research) {
+            return;
+        }
+
+        const visible = hasSelectedLaboratory(research);
+
+        node.classList.toggle(
+            "lab-dimmed",
+            !visible
+        );
+    });
+
+    const tree = getCurrentTree();
+
+    if (tree) {
+        drawConnections(tree.researches || []);
+    }
+}
+
+// Fandom JSONP betöltés
+
 function loadWikiJsonp() {
     const apiUrls = [
         CONFIG.apiUrl,
@@ -217,6 +378,7 @@ function loadWikiJsonp() {
 }
 
 // Adatbázis betöltése
+
 async function loadDatabase() {
     elements.status.textContent =
         "Pinguána Wiki-adatok betöltése...";
@@ -276,8 +438,10 @@ async function loadDatabase() {
         highlightedPath = [];
 
         renderTreePicker();
+
         collectLaboratories();
         renderLaboratoryFilter();
+
         renderTree();
 
         elements.status.textContent =
@@ -320,6 +484,8 @@ function validateDatabase() {
     }
 }
 
+// Kutatási fa választó
+
 function renderTreePicker() {
     elements.treeSelect.innerHTML = "";
 
@@ -335,140 +501,8 @@ function renderTreePicker() {
     elements.treeSelect.value = selectedTreeId;
 }
 
-// Laboratóriumok kigyűjtése az összes kutatásból
-function collectLaboratories() {
-    const laboratories = new Set();
-
-    database.researches.forEach(research => {
-        normalizeLaboratories(
-            research.idealLaboratory
-        ).forEach(laboratory => {
-            laboratories.add(laboratory);
-        });
-
-        normalizeLaboratories(
-            research.usableLaboratory
-        ).forEach(laboratory => {
-            laboratories.add(laboratory);
-        });
-    });
-
-    allLaboratories = [...laboratories].sort(
-        (a, b) => a.localeCompare(b, "hu")
-    );
-
-    // Alapértelmezésben minden labor ki van jelölve.
-    selectedLaboratories = new Set(allLaboratories);
-}
-
-// Laboratóriumok panelének kirajzolása
-function renderLaboratoryFilter() {
-    elements.laboratoryList.innerHTML = "";
-
-    if (allLaboratories.length === 0) {
-        elements.laboratoryFilter.hidden = true;
-        return;
-    }
-
-    elements.laboratoryFilter.hidden = false;
-
-    allLaboratories.forEach((laboratory, index) => {
-        const label = document.createElement("label");
-        label.className = "laboratory-option";
-
-        const checkbox = document.createElement("input");
-
-        checkbox.type = "checkbox";
-        checkbox.checked = selectedLaboratories.has(laboratory);
-        checkbox.value = laboratory;
-        checkbox.id = "laboratory-checkbox-" + index;
-
-        checkbox.addEventListener("change", () => {
-            if (checkbox.checked) {
-                selectedLaboratories.add(laboratory);
-            } else {
-                selectedLaboratories.delete(laboratory);
-            }
-
-            applyLaboratoryFilter();
-        });
-
-        const text = document.createElement("span");
-        text.textContent = laboratory;
-
-        label.appendChild(checkbox);
-        label.appendChild(text);
-
-        elements.laboratoryList.appendChild(label);
-    });
-
-    applyLaboratoryFilter();
-}
-
-// Minden labor kijelölése
-function selectAllLaboratories() {
-    selectedLaboratories = new Set(allLaboratories);
-
-    renderLaboratoryFilter();
-    applyLaboratoryFilter();
-}
-
-// Minden labor kijelölésének törlése
-function clearAllLaboratories() {
-    selectedLaboratories.clear();
-
-    renderLaboratoryFilter();
-    applyLaboratoryFilter();
-}
-
-// Megnézi, hogy egy kutatás laborjai közül van-e kijelölt
-function hasSelectedLaboratory(research) {
-    const researchLaboratories = [
-        ...normalizeLaboratories(research.idealLaboratory),
-        ...normalizeLaboratories(research.usableLaboratory)
-    ];
-
-    // Ha nincs labor megadva, a kutatás nem szűrődik ki.
-    if (researchLaboratories.length === 0) {
-        return true;
-    }
-
-    return researchLaboratories.some(laboratory =>
-        selectedLaboratories.has(laboratory)
-    );
-}
-
-// Laboratóriumszűrés alkalmazása
-function applyLaboratoryFilter() {
-    const nodes = elements.nodes.querySelectorAll(
-        ".research-node"
-    );
-
-    nodes.forEach(node => {
-        const research = getResearch(
-            node.dataset.researchId
-        );
-
-        if (!research) {
-            return;
-        }
-
-        const visible = hasSelectedLaboratory(research);
-
-        node.classList.toggle(
-            "lab-dimmed",
-            !visible
-        );
-    });
-
-    if (getCurrentTree()) {
-        drawConnections(
-            getCurrentTree().researches || []
-        );
-    }
-}
-
 // Kutatási fa kirajzolása
+
 function renderTree() {
     const tree = getCurrentTree();
 
@@ -553,6 +587,7 @@ function renderTree() {
 }
 
 // Csomópontok mélységének kiszámítása
+
 function calculatePositions(entries) {
     const entryIds = new Set(
         entries.map(entry => entry.researchId)
@@ -684,6 +719,7 @@ function calculatePositions(entries) {
 }
 
 // Legrövidebb útvonal keresése a gyökértől
+
 function findShortestPath(entries, targetId) {
     const entryMap = new Map(
         entries.map(entry => [entry.researchId, entry])
@@ -748,6 +784,7 @@ function findShortestPath(entries, targetId) {
 }
 
 // SVG-koordinátává alakítás
+
 function screenPointToSvg(svg, screenX, screenY) {
     const matrix = svg.getScreenCTM();
 
@@ -764,6 +801,7 @@ function screenPointToSvg(svg, screenX, screenY) {
 }
 
 // Vonalak rajzolása
+
 function drawConnections(entries) {
     const svg = elements.connections;
 
@@ -823,9 +861,6 @@ function drawConnections(entries) {
                 "path"
             );
 
-            // Ha a két csomópont azonos magasságban van,
-            // egyetlen egyenes vízszintes vonalat rajzolunk.
-            // Így nem keletkezik felesleges kis törés.
             let pathData;
 
             if (Math.abs(start.y - end.y) < 1) {
@@ -881,16 +916,17 @@ function drawConnections(entries) {
             const laboratoryDimmed =
                 parentDimmed || childDimmed;
 
+            const dimmed =
+                !isHighlighted && (pathDimmed || laboratoryDimmed);
+
             path.classList.toggle(
                 "connection-dimmed",
-                !isHighlighted && (pathDimmed || laboratoryDimmed)
+                dimmed
             );
 
             path.setAttribute(
                 "opacity",
-                isHighlighted
-                    ? "1"
-                    : (pathDimmed || laboratoryDimmed ? "0.12" : "0.8")
+                isHighlighted ? "1" : (dimmed ? "0.12" : "0.8")
             );
 
             svg.appendChild(path);
@@ -899,6 +935,7 @@ function drawConnections(entries) {
 }
 
 // Csomópontok kirajzolása
+
 function drawNodes(entries, positions) {
     elements.nodes.innerHTML = "";
 
@@ -945,6 +982,7 @@ function drawNodes(entries, positions) {
 }
 
 // Kiemelés frissítése
+
 function updatePathHighlight(entries) {
     const nodes = elements.nodes.querySelectorAll(
         ".research-node"
@@ -976,12 +1014,14 @@ function updatePathHighlight(entries) {
 }
 
 // Üres adatlap
+
 function showEmptyDetails() {
     elements.emptyDetails.hidden = false;
     elements.researchDetails.hidden = true;
 }
 
 // Kijelölés törlése
+
 function clearSelection() {
     selectedResearchId = null;
     highlightedPath = [];
@@ -997,6 +1037,7 @@ function clearSelection() {
 }
 
 // Listaelem létrehozása
+
 function addListItem(list, text) {
     const li = document.createElement("li");
     li.textContent = text;
@@ -1004,30 +1045,19 @@ function addListItem(list, text) {
 }
 
 // Laboratóriumlista megjelenítése az adatlapban
+
 function setLaboratoryDetail(listId, groupId, value) {
     const list = document.getElementById(listId);
 
     list.innerHTML = "";
 
-    if (isZero(value)) {
-        setGroup(groupId, false);
-        return;
-    }
-
     const laboratories = normalizeLaboratories(value);
 
+    // ZERO, hiányzó vagy üres laboradat esetén
+    // az adatlap az "Adat hiányos" szöveget mutatja.
     if (laboratories.length === 0) {
-        if (
-            value === undefined ||
-            value === null ||
-            value === ""
-        ) {
-            addListItem(list, "Adat hiányos");
-            setGroup(groupId, true);
-        } else {
-            setGroup(groupId, false);
-        }
-
+        addListItem(list, "Adat hiányos");
+        setGroup(groupId, true);
         return;
     }
 
@@ -1039,6 +1069,7 @@ function setLaboratoryDetail(listId, groupId, value) {
 }
 
 // Alapanyagok megjelenítése
+
 function setMaterials(value) {
     const materials = document.getElementById(
         "detailMaterials"
@@ -1078,7 +1109,7 @@ function setMaterials(value) {
         return;
     }
 
-    if (value === undefined || value === null || value === "") {
+    if (isMissing(value)) {
         addListItem(materials, "Adat hiányos");
     } else {
         addListItem(materials, value);
@@ -1088,6 +1119,7 @@ function setMaterials(value) {
 }
 
 // Kutatás adatlapja
+
 function showResearch(id, treeEntry) {
     const research = getResearch(id);
 
@@ -1159,6 +1191,7 @@ function showResearch(id, treeEntry) {
     );
 
     // Kép
+
     const image =
         document.getElementById("detailImage");
 
@@ -1179,14 +1212,18 @@ function showResearch(id, treeEntry) {
     }
 
     // Alapanyagok
+
     setMaterials(research.materials);
 
-    // Két külön laboratóriummező
+    // Ideális laboratórium
+
     setLaboratoryDetail(
         "detailIdealLaboratory",
         "detailIdealLaboratoryGroup",
         research.idealLaboratory
     );
+
+    // Használható laboratórium
 
     setLaboratoryDetail(
         "detailUsableLaboratory",
@@ -1195,6 +1232,7 @@ function showResearch(id, treeEntry) {
     );
 
     // Kutatási előfeltételek
+
     const prerequisites =
         document.getElementById("detailPrerequisites");
 
@@ -1225,21 +1263,29 @@ function showResearch(id, treeEntry) {
 }
 
 // Kutatási fa váltása
+
 elements.treeSelect.addEventListener(
     "change",
     event => {
         selectedTreeId = event.target.value;
+
+        // Az új fájlnak saját laborlistát készítünk.
+        collectLaboratories();
+        renderLaboratoryFilter();
+
         renderTree();
     }
 );
 
 // Adatok újratöltése
+
 elements.reloadButton.addEventListener(
     "click",
     loadDatabase
 );
 
 // Laborok kijelölése
+
 elements.selectAllLaboratories.addEventListener(
     "click",
     selectAllLaboratories
@@ -1251,6 +1297,7 @@ elements.clearAllLaboratories.addEventListener(
 );
 
 // Kattintás a fa üres területére: kijelölés törlése
+
 elements.treeViewport.addEventListener(
     "click",
     event => {
@@ -1261,6 +1308,7 @@ elements.treeViewport.addEventListener(
 );
 
 // Átméretezéskor vonalak újrarajzolása
+
 window.addEventListener("resize", () => {
     if (!database || !getCurrentTree()) {
         return;
@@ -1274,4 +1322,5 @@ window.addEventListener("resize", () => {
 });
 
 // Indítás
+
 loadDatabase();
