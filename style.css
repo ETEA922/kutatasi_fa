@@ -350,15 +350,15 @@ button:disabled {
 /* Laboratóriumszűrés miatti halványítás */
 
 .research-node.lab-dimmed {
-    filter: grayscale(0.35) brightness(0.8);
-    opacity: 0.5;
+    filter: grayscale(0.65) brightness(0.65);
+    opacity: 0.22;
 }
 
 /* Ha mindkét szűrés miatt halványítani kell */
 
 .research-node.path-dimmed.lab-dimmed {
-    filter: grayscale(0.55) brightness(0.7);
-    opacity: 0.35;
+    filter: grayscale(0.85) brightness(0.5);
+    opacity: 0.12;
 }
 
 /* Kiemelt kapcsolatok */
@@ -373,6 +373,59 @@ button:disabled {
 
 .connection-dimmed {
     opacity: 0.12 !important;
+}
+
+/* Sikertelen variánsok lenyíló menüje */
+
+.failed-variants-menu {
+    position: absolute;
+    width: 210px;
+    max-width: 240px;
+    padding: 7px;
+    border: 1px solid;
+    border-radius: 10px;
+    box-shadow:
+        0 8px 22px rgba(0, 0, 0, 0.45),
+        0 2px 6px rgba(0, 0, 0, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    animation: failedVariantsOpen 0.16s ease-out;
+}
+
+.failed-variant-item {
+    padding: 10px;
+    border-radius: 7px;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    overflow-wrap: anywhere;
+}
+
+.failed-variant-name {
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+.failed-variant-description {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+@keyframes failedVariantsOpen {
+    from {
+        opacity: 0;
+        transform: translateY(-5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 footer {
@@ -445,6 +498,11 @@ footer {
 
     .laboratory-filter-actions button {
         flex: 1;
+    }
+
+    .failed-variants-menu {
+        width: 190px;
+        max-width: 210px;
     }
 
     footer {
