@@ -861,9 +861,16 @@ function drawConnections(entries) {
                 "path"
             );
 
+            const isHighlighted =
+                pathEdges.has(parentId + "->" + entry.researchId);
+
             let pathData;
 
-            if (Math.abs(start.y - end.y) < 1) {
+            if (isHighlighted) {
+                // A kijelölt útvonal minden kapcsolata egyetlen egyenes.
+                pathData =
+                    `M ${start.x} ${start.y} L ${end.x} ${end.y}`;
+            } else if (Math.abs(start.y - end.y) < 1) {
                 pathData =
                     `M ${start.x} ${start.y} H ${end.x}`;
             } else {
@@ -878,9 +885,6 @@ function drawConnections(entries) {
             }
 
             path.setAttribute("d", pathData);
-
-            const isHighlighted =
-                pathEdges.has(parentId + "->" + entry.researchId);
 
             path.setAttribute(
                 "class",
