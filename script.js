@@ -35,7 +35,8 @@ function missing(value) {
     if (
         value === undefined ||
         value === null ||
-        value === ""
+        value === "" ||
+        (typeof value === "string" && !value.trim())
     ) {
         return "Adat hiányos";
     }
@@ -521,7 +522,6 @@ function findShortestPath(entries, targetId) {
         return [];
     }
 
-    // Minden gyökérkutatás külön kezdőpont.
     const roots = entries
         .filter(entry =>
             !(entry.prerequisite || []).some(
@@ -534,8 +534,6 @@ function findShortestPath(entries, targetId) {
         return [];
     }
 
-    // Visszafelé haladunk a kijelölt kutatástól
-    // az előfeltételek felé, szélességi kereséssel.
     const queue = [{
         id: targetId,
         path: [targetId]
@@ -688,15 +686,8 @@ function drawConnections(entries) {
                 isHighlighted ? "6" : "3"
             );
 
-            path.setAttribute(
-                "stroke-linecap",
-                "round"
-            );
-
-            path.setAttribute(
-                "stroke-linejoin",
-                "round"
-            );
+            path.setAttribute("stroke-linecap", "round");
+            path.setAttribute("stroke-linejoin", "round");
 
             path.setAttribute(
                 "opacity",
@@ -765,7 +756,6 @@ function updatePathHighlight(entries) {
 
     nodes.forEach(node => {
         const id = node.dataset.researchId;
-
         const onPath = pathSet.has(id);
 
         node.classList.toggle(
@@ -806,7 +796,6 @@ function showResearch(id, treeEntry) {
     const tree = getCurrentTree();
     const entries = tree?.researches || [];
 
-    // Legrövidebb útvonal kiszámítása.
     highlightedPath = findShortestPath(entries, id);
 
     updatePathHighlight(entries);
@@ -831,9 +820,12 @@ function showResearch(id, treeEntry) {
         !isZero(research.category)
     );
 
-    document.getElementById(
-        "detailCategoryName"
-    ).textContent = missing(research.category);
+    const categoryName =
+        document.getElementById("detailCategoryName");
+
+    if (categoryName) {
+        categoryName.textContent = missing(research.category);
+    }
 
     elements.emptyDetails.hidden = true;
     elements.researchDetails.hidden = false;
@@ -848,12 +840,14 @@ function showResearch(id, treeEntry) {
         research.description
     );
 
+    // Kutatási idő – üres adat esetén is megjelenik az "Adat hiányos".
     setTextField(
         "detailTime",
         "detailTimeGroup",
         research.researchTime
     );
 
+    // Kutatási feltétel – üres adat esetén is megjelenik az "Adat hiányos".
     setTextField(
         "detailCondition",
         "detailConditionGroup",
@@ -934,7 +928,7 @@ function showResearch(id, treeEntry) {
     prerequisites.innerHTML = "";
 
     const prerequisiteIds =
-        treeEntry.prerequisite || [];
+        treeEntry?.prerequisite || [];
 
     if (prerequisiteIds.length > 0) {
         prerequisiteIds.forEach(parentId => {
