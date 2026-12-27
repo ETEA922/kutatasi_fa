@@ -133,6 +133,7 @@ button:disabled {
     height: 100%;
     overflow: visible;
     pointer-events: none;
+    z-index: 0;
 }
 
 .connection {
@@ -146,6 +147,7 @@ button:disabled {
 .nodes {
     position: absolute;
     inset: 0;
+    z-index: 1;
 }
 
 .research-node {
@@ -375,130 +377,7 @@ button:disabled {
     opacity: 0.12 !important;
 }
 
-/* Sikertelen variánsok menüje */
-
-.failed-variants-menu {
-    width: 210px;
-    max-width: 240px;
-    padding: 7px;
-    border: 1px solid;
-    border-radius: 10px;
-    box-shadow:
-        0 8px 22px rgba(0, 0, 0, 0.45),
-        0 2px 6px rgba(0, 0, 0, 0.25);
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    animation: failedVariantsOpen 0.16s ease-out;
-}
-
-/* A listában kizárólag a variáns neve látszik */
-
-.failed-variant-name-button {
-    display: block;
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 7px;
-    background: rgba(0, 0, 0, 0.20);
-    color: #ffffff;
-    text-align: left;
-    font-size: 13px;
-    font-weight: bold;
-    transition:
-        background 0.15s,
-        border-color 0.15s;
-}
-
-.failed-variant-name-button:hover {
-    background: rgba(0, 0, 0, 0.38);
-    border-color: rgba(255, 255, 255, 0.45);
-}
-
-/* Egy kiválasztott sikertelen variáns külön leírópanelje */
-
-.failed-variant-detail {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.failed-variant-detail-heading {
-    padding: 5px 2px 9px;
-    color: #ffffff;
-    font-size: 14px;
-    font-weight: bold;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.failed-variant-changes {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.failed-variant-change {
-    padding: 9px;
-    border-radius: 7px;
-    background: rgba(0, 0, 0, 0.22);
-    border: 1px solid rgba(255, 255, 255, 0.13);
-    overflow-wrap: anywhere;
-}
-
-.failed-variant-change-label {
-    margin-bottom: 5px;
-    color: rgba(255, 255, 255, 0.72);
-    font-size: 11px;
-    font-weight: bold;
-}
-
-.failed-variant-change-value {
-    color: #ffffff;
-    font-size: 12px;
-    line-height: 1.5;
-}
-
-.failed-variant-change-value ul {
-    margin: 0;
-    padding-left: 18px;
-}
-
-.failed-variant-change-value li {
-    margin-bottom: 3px;
-}
-
-.failed-variant-empty {
-    margin: 0;
-    color: rgba(255, 255, 255, 0.8);
-    font-size: 12px;
-    line-height: 1.5;
-}
-
-.failed-variant-back {
-    width: 100%;
-    margin-top: 3px;
-    padding: 8px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(0, 0, 0, 0.25);
-    color: #ffffff;
-    font-size: 11px;
-}
-
-.failed-variant-back:hover {
-    background: rgba(0, 0, 0, 0.4);
-}
-
-@keyframes failedVariantsOpen {
-    from {
-        opacity: 0;
-        transform: translateY(-5px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
+/* Lábléc */
 
 footer {
     display: flex;
@@ -512,6 +391,60 @@ footer {
 
 [hidden] {
     display: none !important;
+}
+
+/* Sikertelen kutatási változatok lenyíló listája */
+
+.research-node-wrapper {
+    width: 170px;
+    overflow: visible;
+}
+
+.failed-variants-list {
+    width: 100%;
+    margin-top: 8px;
+    padding: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 9px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    position: relative;
+    z-index: 10;
+}
+
+.failed-variants-list[hidden] {
+    display: none !important;
+}
+
+.failed-variant-option {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 9px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.18);
+    color: #ffffff;
+    text-align: left;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    transition:
+        background 0.15s,
+        border-color 0.15s;
+}
+
+.failed-variant-option:hover {
+    background: rgba(255, 255, 255, 0.13);
+    border-color: rgba(255, 255, 255, 0.45);
+}
+
+.failed-variant-option.active {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.65);
 }
 
 /* Kisebb képernyők */
@@ -572,66 +505,15 @@ footer {
         flex: 1;
     }
 
-    .failed-variants-menu {
-        width: 190px;
-        max-width: 210px;
-    }
-
     footer {
         flex-direction: column;
     }
-}
 
-/* Sikertelen kutatási változatok lenyíló listája */
+    .research-node-wrapper {
+        width: 170px;
+    }
 
-.research-node-wrapper {
-    width: 170px;
-    overflow: visible;
-}
-
-.failed-variants-list {
-    width: 100%;
-    margin-top: 8px;
-    padding: 7px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 9px;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    position: relative;
-    z-index: 10;
-}
-
-.failed-variants-list[hidden] {
-    display: none !important;
-}
-
-.failed-variant-option {
-    display: block;
-    width: 100%;
-    min-width: 0;
-    padding: 9px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 6px;
-    background: rgba(0, 0, 0, 0.18);
-    color: #ffffff;
-    text-align: left;
-    font-size: 13px;
-    font-weight: bold;
-    cursor: pointer;
-    overflow-wrap: anywhere;
-    transition:
-        background 0.15s,
-        border-color 0.15s;
-}
-
-.failed-variant-option:hover {
-    background: rgba(255, 255, 255, 0.13);
-    border-color: rgba(255, 255, 255, 0.45);
-}
-
-.failed-variant-option.active {
-    background: rgba(255, 255, 255, 0.2);
-    border-color: rgba(255, 255, 255, 0.65);
+    .failed-variants-list {
+        max-width: 100%;
+    }
 }
