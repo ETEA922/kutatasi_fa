@@ -517,3 +517,65 @@ footer {
         max-width: 100%;
     }
 }
+
+/* A sikertelen változatok menüje mindig a többi csomópont fölött legyen */
+
+.research-node-wrapper {
+    position: absolute;
+    width: 170px;
+    overflow: visible;
+    z-index: 2;
+}
+
+/* Ha nyitva van a lista, a teljes kutatási elem kerüljön legfelülre. */
+.research-node-wrapper:has(.failed-variants-list:not([hidden])) {
+    z-index: 9999 !important;
+}
+
+.failed-variants-list {
+    position: relative;
+    z-index: 10000;
+    width: 100%;
+    margin-top: 8px;
+    padding: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 9px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    pointer-events: auto;
+}
+
+.failed-variants-list[hidden] {
+    display: none !important;
+}
+
+.failed-variant-option {
+    position: relative;
+    z-index: 10001;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 9px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.25);
+    color: #ffffff;
+    text-align: left;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    pointer-events: auto;
+}
+
+.failed-variant-option:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.45);
+}
+
+.failed-variant-option.active {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.65);
+}
