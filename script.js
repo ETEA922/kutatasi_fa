@@ -609,9 +609,9 @@ function renderTree() {
 }
 
 // KUTATÁSI POZÍCIÓK KISZÁMÍTÁSA
-// A gyökércsomópontok külön pozíciót kapnak.
-// A közös leszármazottak több ágon is figyelembe vehetők,
-// így a fölöttük lévő csomópontok középre kerülnek.
+// A közös leszármazottakat csak egyszer helyezzük el.
+// A szülőcsomópontok a gyermekeik pozíciójához igazodnak.
+// A vízszintes távolság változatlanul 250 pixel.
 
 function calculatePositions(entries) {
     const entryIds = new Set(
@@ -622,38 +622,57 @@ function calculatePositions(entries) {
         entries.map(entry => [entry.researchId, entry])
     );
 
-    const depths = new Map();
-    const visitingDepth = new Set();
+    const children = new Map();
+
+    entries.forEach(entry => {
+        children.set(entry.researchId, []);
+    });
+
+    // Gyermekkapcsolatok létrehozása.
+    entries.forEach(entry => {
+        const childId = entry.researchId;
+
+        (entry.prerequisite || []).forEach(parentId => {
+            if (
+                children.has(parentId) &&
+                !children.get(parentId).includes(childId)
+            ) {
+                children.get(parentId).push(childId);
+            }
+        });
+    });
 
     // Mélység meghatározása az előfeltételek alapján.
+    const depths = new Map();
+    const depthVisiting = new Set();
 
     function getDepth(id) {
         if (depths.has(id)) {
             return depths.get(id);
         }
 
-        if (visitingDepth.has(id)) {
+        if (depthVisiting.has(id)) {
             return 0;
         }
 
-        visitingDepth.add(id);
+        depthVisiting.add(id);
 
         const entry = entryMap.get(id);
 
-        const prerequisites = (entry?.prerequisite || [])
+        const parents = (entry?.prerequisite || [])
             .filter(parentId => entryIds.has(parentId));
 
         let depth = 0;
 
-        if (prerequisites.length > 0) {
+        if (parents.length > 0) {
             depth = Math.max(
-                ...prerequisites.map(parentId =>
+                ...parents.map(parentId =>
                     getDepth(parentId) + 1
                 )
             );
         }
 
-        visitingDepth.delete(id);
+        depthVisiting.delete(id);
         depths.set(id, depth);
 
         return depth;
@@ -663,145 +682,87 @@ function calculatePositions(entries) {
         getDepth(entry.researchId);
     });
 
-    // Gyermekkapcsolatok létrehozása.
+    // Függőleges pozíciók kiosztása.
+    // Egy csomópont csak egyszer kaphat pozíciót.
 
-    const children = new Map();
+    const verticalPositions = new Map();
+    const visiting = new Set();
 
-    entries.forEach(entry => {
-        children.set(entry.researchId, []);
-    });
+    let nextSlot = 0;
 
-    entries.forEach(entry => {
-        const childId = entry.researchId;
-
-        (entry.prerequisite || []).forEach(parentId => {
-            if (children.has(parentId)) {
-                children.get(parentId).push(childId);
-            }
-        });
-    });
-
-    // Minden csomóponthoz összegyűjtjük a hozzá tartozó
-    // függőleges pozíciókat.
-    //
-    // Fontos: itt nem használunk globális memoizálást.
-    // Egy közös leszármazottat minden szülői ágon külön
-    // figyelembe veszünk, majd a pozícióit átlagoljuk.
-
-    const slotAssignments = new Map();
-
-    entries.forEach(entry => {
-        slotAssignments.set(entry.researchId, []);
-    });
-
-    let nextLeaf = 0;
-
-    function addSlot(id, slot) {
-        if (!slotAssignments.has(id)) {
-            slotAssignments.set(id, []);
+    function assignPosition(id) {
+        if (verticalPositions.has(id)) {
+            return verticalPositions.get(id);
         }
 
-        slotAssignments.get(id).push(slot);
-    }
-
-    function assignSubtree(id, currentPath = new Set()) {
         // Ciklikus kapcsolat elleni védelem.
-
-        if (currentPath.has(id)) {
-            const slot = nextLeaf++;
-            addSlot(id, slot);
-            return [slot];
+        if (visiting.has(id)) {
+            return nextSlot++;
         }
 
-        const nextPath = new Set(currentPath);
-        nextPath.add(id);
+        visiting.add(id);
 
-        const childIds = (children.get(id) || [])
-            .filter(childId => !nextPath.has(childId));
+        const childIds = children.get(id) || [];
 
-        // Levélcsomópont.
+        const childPositions = childIds.map(childId =>
+            assignPosition(childId)
+        );
 
-        if (childIds.length === 0) {
-            const slot = nextLeaf++;
-            addSlot(id, slot);
-            return [slot];
+        let position;
+
+        if (childPositions.length === 0) {
+            // Levélcsomópont.
+            position = nextSlot++;
+        } else {
+            // A szülő a gyermekei közé kerül.
+            position =
+                childPositions.reduce(
+                    (sum, value) => sum + value,
+                    0
+                ) / childPositions.length;
         }
 
-        // A gyermekágak pozícióinak összegyűjtése.
+        visiting.delete(id);
 
-        let descendantSlots = [];
+        verticalPositions.set(id, position);
 
-        childIds.forEach(childId => {
-            const childSlots = assignSubtree(
-                childId,
-                nextPath
-            );
-
-            descendantSlots = descendantSlots.concat(
-                childSlots
-            );
-        });
-
-        // A szülő a leszármazottai közé kerül.
-
-        const averageSlot =
-            descendantSlots.reduce(
-                (sum, slot) => sum + slot,
-                0
-            ) / descendantSlots.length;
-
-        addSlot(id, averageSlot);
-
-        return descendantSlots;
+        return position;
     }
 
-    // Előfeltétel nélküli csomópontok megkeresése.
-
+    // Gyökércsomópontok megkeresése.
     const roots = entries.filter(entry =>
-        !(entry.prerequisite || []).some(
-            parentId => entryIds.has(parentId)
+        !(entry.prerequisite || []).some(parentId =>
+            entryIds.has(parentId)
         )
     );
 
-    // Minden gyökér saját bejárást kap.
-    // Ez biztosítja, hogy két külön gyökér ne kerüljön
-    // automatikusan ugyanarra a függőleges pozícióra.
-
+    // A gyökerekből induló ágak elhelyezése.
     roots.forEach(entry => {
-        assignSubtree(entry.researchId);
+        assignPosition(entry.researchId);
     });
 
-    // Az esetlegesen gyökérből nem elérhető elemek kezelése.
-
+    // A gyökérből nem elérhető elemek kezelése.
     entries.forEach(entry => {
-        const id = entry.researchId;
-
-        if (
-            !slotAssignments.has(id) ||
-            slotAssignments.get(id).length === 0
-        ) {
-            assignSubtree(id);
+        if (!verticalPositions.has(entry.researchId)) {
+            assignPosition(entry.researchId);
         }
     });
 
-    // A végleges pozíciók kiszámítása.
+    // A legfelső csomópont a lehető legfelülre kerül.
+    const minPosition = Math.min(
+        ...verticalPositions.values()
+    );
 
     const verticalGap = 120;
 
     return entries.map(entry => {
         const id = entry.researchId;
-        const assignedSlots = slotAssignments.get(id) || [0];
-
-        const averageSlot =
-            assignedSlots.reduce(
-                (sum, slot) => sum + slot,
-                0
-            ) / assignedSlots.length;
+        const position = verticalPositions.get(id) ?? 0;
 
         return {
             id,
             x: 50 + (depths.get(id) || 0) * 250,
-            y: 50 + averageSlot * verticalGap
+            y: 50 + (position - minPosition) * verticalGap
         };
     });
 }
