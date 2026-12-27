@@ -7,7 +7,6 @@ const CONFIG = {
 
 let database = null;
 let selectedResearchId = null;
-let selectedFailedVariantId = null;
 let selectedTreeId = null;
 let highlightedPath = [];
 
@@ -93,30 +92,6 @@ function formatValue(value) {
     return value;
 }
 
-// Kategóriaszín sötétítése
-
-function darkenColor(color, factor = 0.72) {
-    if (
-        typeof color !== "string" ||
-        !/^#[0-9a-f]{6}$/i.test(color)
-    ) {
-        return "#25202e";
-    }
-
-    const number = parseInt(color.slice(1), 16);
-
-    const red = Math.round(((number >> 16) & 255) * factor);
-    const green = Math.round(((number >> 8) & 255) * factor);
-    const blue = Math.round((number & 255) * factor);
-
-    return (
-        "#" +
-        [red, green, blue]
-            .map(value => value.toString(16).padStart(2, "0"))
-            .join("")
-    );
-}
-
 function setTextField(elementId, groupId, value) {
     const element = document.getElementById(elementId);
 
@@ -191,6 +166,7 @@ function collectLaboratories() {
         (a, b) => a.localeCompare(b, "hu")
     );
 
+    // Minden labor alapértelmezésben kijelölt.
     selectedLaboratories = new Set(allLaboratories);
 }
 
@@ -265,6 +241,7 @@ function hasSelectedLaboratory(research) {
         ...normalizeLaboratories(research.usableLaboratory)
     ];
 
+    // Ha nincs ismert labor, ne halványítsuk el.
     if (researchLaboratories.length === 0) {
         return true;
     }
@@ -458,7 +435,6 @@ async function loadDatabase() {
             database.trees[0]?.id;
 
         selectedResearchId = null;
-        selectedFailedVariantId = null;
         highlightedPath = [];
 
         renderTreePicker();
@@ -545,7 +521,6 @@ function renderTree() {
     elements.connections.innerHTML = "";
 
     selectedResearchId = null;
-    selectedFailedVariantId = null;
     highlightedPath = [];
 
     showEmptyDetails();
@@ -611,19 +586,25 @@ function renderTree() {
         entries.length + " kutatás ebben a fában.";
 }
 
-// Csomópontok mélységének kiszámítása
+// Csomópontok mélységének és pozíciójának kiszámítása
 
 function calculatePositions(entries) {
     const entryIds = new Set(
         entries.map(entry => entry.researchId)
     );
 
-    const depths = {};
+    const entryMap = new Map(
+        entries.map(entry => [entry.researchId, entry])
+    );
+
+    const depths = new Map();
     const visiting = new Set();
 
+    // A csomópont vízszintes oszlopát az előfeltételei mélysége adja.
+    // Több előfeltétel esetén a legmélyebb előfeltétel után kerül.
     function getDepth(id) {
-        if (depths[id] !== undefined) {
-            return depths[id];
+        if (depths.has(id)) {
+            return depths.get(id);
         }
 
         if (visiting.has(id)) {
@@ -632,27 +613,22 @@ function calculatePositions(entries) {
 
         visiting.add(id);
 
-        const entry = entries.find(item =>
-            item.researchId === id
-        );
-
-        const prerequisites =
-            (entry?.prerequisite || []).filter(
-                parentId => entryIds.has(parentId)
-            );
+        const entry = entryMap.get(id);
+        const prerequisites = (entry?.prerequisite || [])
+            .filter(parentId => entryIds.has(parentId));
 
         let depth = 0;
 
         if (prerequisites.length > 0) {
             depth = Math.max(
-                ...prerequisites.map(
-                    parentId => getDepth(parentId) + 1
+                ...prerequisites.map(parentId =>
+                    getDepth(parentId) + 1
                 )
             );
         }
 
         visiting.delete(id);
-        depths[id] = depth;
+        depths.set(id, depth);
 
         return depth;
     }
@@ -661,86 +637,52 @@ function calculatePositions(entries) {
         getDepth(entry.researchId);
     });
 
-    const children = {};
+    // Az azonos mélységű csomópontokat külön sorokba rendezzük.
+    // Így két külön gyökér nem kerülhet ugyanarra a koordinátára
+    // akkor sem, ha ugyanahhoz a közös következő elemhez kapcsolódnak.
+    const layers = new Map();
 
     entries.forEach(entry => {
-        children[entry.researchId] = [];
-    });
+        const depth = depths.get(entry.researchId) || 0;
 
-    entries.forEach(entry => {
-        (entry.prerequisite || []).forEach(parentId => {
-            if (children[parentId]) {
-                children[parentId].push(entry.researchId);
-            }
+        if (!layers.has(depth)) {
+            layers.set(depth, []);
+        }
+
+        layers.get(depth).push({
+            id: entry.researchId
         });
     });
 
-    const leafPositions = {};
-    let nextLeaf = 0;
+    const layerDepths = [...layers.keys()].sort((a, b) => a - b);
 
-    function getLeafPositions(id, path = new Set()) {
-        if (leafPositions[id]) {
-            return leafPositions[id];
-        }
-
-        if (path.has(id)) {
-            return [nextLeaf++];
-        }
-
-        const nextPath = new Set(path);
-        nextPath.add(id);
-
-        const childIds = (children[id] || []).filter(
-            childId => !nextPath.has(childId)
-        );
-
-        if (childIds.length === 0) {
-            leafPositions[id] = [nextLeaf++];
-            return leafPositions[id];
-        }
-
-        let positions = [];
-
-        childIds.forEach(childId => {
-            positions = positions.concat(
-                getLeafPositions(childId, nextPath)
-            );
-        });
-
-        leafPositions[id] = positions;
-        return positions;
-    }
-
-    const roots = entries.filter(entry =>
-        !(entry.prerequisite || []).some(
-            parentId => entryIds.has(parentId)
-        )
+    const maxLayerSize = Math.max(
+        1,
+        ...[...layers.values()].map(layer => layer.length)
     );
 
-    roots.forEach(entry => {
-        getLeafPositions(entry.researchId);
+    const verticalGap = 120;
+    const positionsById = new Map();
+
+    layerDepths.forEach(depth => {
+        const layer = layers.get(depth);
+
+        // A rétegeket középre igazítjuk, hogy a közös csomópontok
+        // a hozzájuk vezető ágak között helyezkedjenek el.
+        const layerOffset = (maxLayerSize - layer.length) / 2;
+
+        layer.forEach((item, index) => {
+            positionsById.set(item.id, {
+                id: item.id,
+                x: 50 + depth * 250,
+                y: 50 + (layerOffset + index) * verticalGap
+            });
+        });
     });
 
-    entries.forEach(entry => {
-        if (!leafPositions[entry.researchId]) {
-            getLeafPositions(entry.researchId);
-        }
-    });
-
-    return entries.map(entry => {
-        const id = entry.researchId;
-        const slots = leafPositions[id] || [nextLeaf++];
-
-        const averageSlot =
-            slots.reduce((sum, value) => sum + value, 0) /
-            slots.length;
-
-        return {
-            id,
-            x: 50 + depths[id] * 250,
-            y: 50 + averageSlot * 120
-        };
-    });
+    return entries.map(entry =>
+        positionsById.get(entry.researchId)
+    );
 }
 
 // Legrövidebb útvonal keresése a gyökértől
@@ -959,34 +901,6 @@ function drawConnections(entries) {
     });
 }
 
-// Sikertelen változatok listájának bezárása
-
-function closeAllFailedVariantLists() {
-    elements.nodes
-        .querySelectorAll(".failed-variants-list")
-        .forEach(list => {
-            list.hidden = true;
-        });
-
-    elements.nodes
-        .querySelectorAll(".research-node-wrapper")
-        .forEach(wrapper => {
-            wrapper.style.zIndex = "2";
-        });
-}
-
-// Sikertelen változatok kijelölésének törlése
-
-function clearFailedVariantSelection() {
-    selectedFailedVariantId = null;
-
-    elements.nodes
-        .querySelectorAll(".failed-variant-option")
-        .forEach(button => {
-            button.classList.remove("active");
-        });
-}
-
 // Csomópontok kirajzolása
 
 function drawNodes(entries, positions) {
@@ -1009,29 +923,15 @@ function drawNodes(entries, positions) {
 
         const category = getCategory(research.category);
 
-        // Közös tároló a kutatási tagnak és a lenyíló listának.
-        const wrapper = document.createElement("div");
-
-        wrapper.className = "research-node-wrapper";
-        wrapper.style.position = "absolute";
-        wrapper.style.left = position.x + "px";
-        wrapper.style.top = position.y + "px";
-        wrapper.style.width = "170px";
-        wrapper.style.overflow = "visible";
-        wrapper.style.zIndex = "2";
-
-        // Kutatási tag
-
         const node = document.createElement("button");
 
         node.type = "button";
         node.className = "research-node";
         node.textContent = missing(research.name);
 
-        node.style.position = "relative";
-        node.style.left = "0";
-        node.style.top = "0";
-        node.style.width = "100%";
+        node.style.position = "absolute";
+        node.style.left = position.x + "px";
+        node.style.top = position.y + "px";
         node.style.zIndex = "2";
 
         node.style.backgroundColor = category.color;
@@ -1039,92 +939,12 @@ function drawNodes(entries, positions) {
 
         node.dataset.researchId = research.id;
 
-        // A változatok automatikus felismerése.
-        const variants = Array.isArray(research.failedVariants)
-            ? research.failedVariants.filter(variant =>
-                variant &&
-                typeof variant === "object" &&
-                !isMissing(variant.id)
-            )
-            : [];
-
-        // Lenyíló lista
-
-        const variantList = document.createElement("div");
-
-        variantList.className = "failed-variants-list";
-        variantList.style.backgroundColor =
-            darkenColor(category.color);
-
-        variantList.hidden = true;
-
-        // A lista minden elemét automatikusan létrehozzuk.
-
-        variants.forEach(variant => {
-            const variantButton = document.createElement("button");
-
-            variantButton.type = "button";
-            variantButton.className = "failed-variant-option";
-            variantButton.textContent = missing(variant.name);
-            variantButton.dataset.variantId = variant.id;
-
-            variantButton.addEventListener("click", event => {
-                event.preventDefault();
-                event.stopPropagation();
-
-                // Csak a kiválasztott változat marad kijelölve.
-                variantList
-                    .querySelectorAll(".failed-variant-option")
-                    .forEach(option => {
-                        option.classList.remove("active");
-                    });
-
-                variantButton.classList.add("active");
-
-                // A kiválasztott változat adatainak megjelenítése.
-                showResearch(
-                    research.id,
-                    entry,
-                    variant
-                );
-            });
-
-            variantList.appendChild(variantButton);
-        });
-
-        // A kutatási tag kattintása
-
         node.addEventListener("click", event => {
-            event.preventDefault();
             event.stopPropagation();
-
-            const wasOpen = !variantList.hidden;
-
-            // Minden korábban nyitott lista bezárása.
-            closeAllFailedVariantLists();
-
-            // Minden korábbi változat kijelölésének törlése.
-            clearFailedVariantSelection();
-
-            // Az eredeti kutatás adatainak megjelenítése.
             showResearch(research.id, entry);
-
-            // Ha van változat, a saját listáját nyitjuk meg.
-            if (variants.length > 0) {
-                variantList.hidden = wasOpen;
-
-                wrapper.style.zIndex =
-                    wasOpen ? "2" : "9999";
-            }
         });
 
-        wrapper.appendChild(node);
-
-        if (variants.length > 0) {
-            wrapper.appendChild(variantList);
-        }
-
-        elements.nodes.appendChild(wrapper);
+        elements.nodes.appendChild(node);
     });
 }
 
@@ -1171,11 +991,7 @@ function showEmptyDetails() {
 
 function clearSelection() {
     selectedResearchId = null;
-    selectedFailedVariantId = null;
     highlightedPath = [];
-
-    closeAllFailedVariantLists();
-    clearFailedVariantSelection();
 
     showEmptyDetails();
 
@@ -1204,6 +1020,8 @@ function setLaboratoryDetail(listId, groupId, value) {
 
     const laboratories = normalizeLaboratories(value);
 
+    // ZERO, hiányzó vagy üres laboradat esetén
+    // az adatlap az "Adat hiányos" szöveget mutatja.
     if (laboratories.length === 0) {
         addListItem(list, "Adat hiányos");
         setGroup(groupId, true);
@@ -1268,28 +1086,15 @@ function setMaterials(value) {
 }
 
 // Kutatás adatlapja
-// A sikertelen változat csak a megadott mezőket írja felül.
-// Minden más adat az eredeti kutatásból származik.
 
-function showResearch(id, treeEntry, failedVariant = null) {
-    const originalResearch = getResearch(id);
+function showResearch(id, treeEntry) {
+    const research = getResearch(id);
 
-    if (!originalResearch) {
+    if (!research) {
         return;
     }
 
-    const research = failedVariant
-        ? {
-            ...originalResearch,
-            ...failedVariant,
-            id: originalResearch.id,
-            failedVariants: originalResearch.failedVariants
-        }
-        : originalResearch;
-
     selectedResearchId = id;
-    selectedFailedVariantId =
-        failedVariant ? failedVariant.id : null;
 
     const tree = getCurrentTree();
     const entries = tree?.researches || [];
@@ -1431,6 +1236,7 @@ elements.treeSelect.addEventListener(
     event => {
         selectedTreeId = event.target.value;
 
+        // Az új fájlnak saját laborlistát készítünk.
         collectLaboratories();
         renderLaboratoryFilter();
 
@@ -1462,7 +1268,7 @@ elements.clearAllLaboratories.addEventListener(
 elements.treeViewport.addEventListener(
     "click",
     event => {
-        if (!event.target.closest(".research-node-wrapper")) {
+        if (!event.target.closest(".research-node")) {
             clearSelection();
         }
     }
