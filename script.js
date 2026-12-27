@@ -137,10 +137,7 @@ function setTextField(elementId, groupId, value) {
 // Laboradatok kezelése
 
 function normalizeLaboratories(value) {
-    if (
-        isZero(value) ||
-        isMissing(value)
-    ) {
+    if (isZero(value) || isMissing(value)) {
         return [];
     }
 
@@ -611,50 +608,53 @@ function renderTree() {
         entries.length + " kutatás ebben a fában.";
 }
 
-// Csomópontok mélységének kiszámítása
-// A külön függőleges elrendezés kizárólag az előfeltétel
-// nélküli gyökércsomópontokra vonatkozik.
+// KUTATÁSI POZÍCIÓK KISZÁMÍTÁSA
+// A gyökércsomópontok külön pozíciót kapnak.
+// A közös leszármazottak több ágon is figyelembe vehetők,
+// így a fölöttük lévő csomópontok középre kerülnek.
 
 function calculatePositions(entries) {
     const entryIds = new Set(
         entries.map(entry => entry.researchId)
     );
 
-    const depths = {};
-    const visiting = new Set();
+    const entryMap = new Map(
+        entries.map(entry => [entry.researchId, entry])
+    );
+
+    const depths = new Map();
+    const visitingDepth = new Set();
+
+    // Mélység meghatározása az előfeltételek alapján.
 
     function getDepth(id) {
-        if (depths[id] !== undefined) {
-            return depths[id];
+        if (depths.has(id)) {
+            return depths.get(id);
         }
 
-        if (visiting.has(id)) {
+        if (visitingDepth.has(id)) {
             return 0;
         }
 
-        visiting.add(id);
+        visitingDepth.add(id);
 
-        const entry = entries.find(item =>
-            item.researchId === id
-        );
+        const entry = entryMap.get(id);
 
-        const prerequisites =
-            (entry?.prerequisite || []).filter(
-                parentId => entryIds.has(parentId)
-            );
+        const prerequisites = (entry?.prerequisite || [])
+            .filter(parentId => entryIds.has(parentId));
 
         let depth = 0;
 
         if (prerequisites.length > 0) {
             depth = Math.max(
-                ...prerequisites.map(
-                    parentId => getDepth(parentId) + 1
+                ...prerequisites.map(parentId =>
+                    getDepth(parentId) + 1
                 )
             );
         }
 
-        visiting.delete(id);
-        depths[id] = depth;
+        visitingDepth.delete(id);
+        depths.set(id, depth);
 
         return depth;
     }
@@ -663,102 +663,145 @@ function calculatePositions(entries) {
         getDepth(entry.researchId);
     });
 
-    const children = {};
+    // Gyermekkapcsolatok létrehozása.
+
+    const children = new Map();
 
     entries.forEach(entry => {
-        children[entry.researchId] = [];
+        children.set(entry.researchId, []);
     });
 
     entries.forEach(entry => {
+        const childId = entry.researchId;
+
         (entry.prerequisite || []).forEach(parentId => {
-            if (children[parentId]) {
-                children[parentId].push(entry.researchId);
+            if (children.has(parentId)) {
+                children.get(parentId).push(childId);
             }
         });
     });
 
-    const leafPositions = {};
+    // Minden csomóponthoz összegyűjtjük a hozzá tartozó
+    // függőleges pozíciókat.
+    //
+    // Fontos: itt nem használunk globális memoizálást.
+    // Egy közös leszármazottat minden szülői ágon külön
+    // figyelembe veszünk, majd a pozícióit átlagoljuk.
+
+    const slotAssignments = new Map();
+
+    entries.forEach(entry => {
+        slotAssignments.set(entry.researchId, []);
+    });
+
     let nextLeaf = 0;
 
-    function getLeafPositions(id, path = new Set()) {
-        if (leafPositions[id]) {
-            return leafPositions[id];
+    function addSlot(id, slot) {
+        if (!slotAssignments.has(id)) {
+            slotAssignments.set(id, []);
         }
 
-        if (path.has(id)) {
-            return [nextLeaf++];
+        slotAssignments.get(id).push(slot);
+    }
+
+    function assignSubtree(id, currentPath = new Set()) {
+        // Ciklikus kapcsolat elleni védelem.
+
+        if (currentPath.has(id)) {
+            const slot = nextLeaf++;
+            addSlot(id, slot);
+            return [slot];
         }
 
-        const nextPath = new Set(path);
+        const nextPath = new Set(currentPath);
         nextPath.add(id);
 
-        const childIds = (children[id] || []).filter(
-            childId => !nextPath.has(childId)
-        );
+        const childIds = (children.get(id) || [])
+            .filter(childId => !nextPath.has(childId));
+
+        // Levélcsomópont.
 
         if (childIds.length === 0) {
-            leafPositions[id] = [nextLeaf++];
-            return leafPositions[id];
+            const slot = nextLeaf++;
+            addSlot(id, slot);
+            return [slot];
         }
 
-        let positions = [];
+        // A gyermekágak pozícióinak összegyűjtése.
+
+        let descendantSlots = [];
 
         childIds.forEach(childId => {
-            positions = positions.concat(
-                getLeafPositions(childId, nextPath)
+            const childSlots = assignSubtree(
+                childId,
+                nextPath
+            );
+
+            descendantSlots = descendantSlots.concat(
+                childSlots
             );
         });
 
-        leafPositions[id] = positions;
-        return positions;
+        // A szülő a leszármazottai közé kerül.
+
+        const averageSlot =
+            descendantSlots.reduce(
+                (sum, slot) => sum + slot,
+                0
+            ) / descendantSlots.length;
+
+        addSlot(id, averageSlot);
+
+        return descendantSlots;
     }
 
-    // Előfeltétel nélküli gyökércsomópontok.
+    // Előfeltétel nélküli csomópontok megkeresése.
+
     const roots = entries.filter(entry =>
         !(entry.prerequisite || []).some(
             parentId => entryIds.has(parentId)
         )
     );
 
-    // A korábbi elrendezés kiszámítása változatlanul.
+    // Minden gyökér saját bejárást kap.
+    // Ez biztosítja, hogy két külön gyökér ne kerüljön
+    // automatikusan ugyanarra a függőleges pozícióra.
+
     roots.forEach(entry => {
-        getLeafPositions(entry.researchId);
+        assignSubtree(entry.researchId);
     });
 
+    // Az esetlegesen gyökérből nem elérhető elemek kezelése.
+
     entries.forEach(entry => {
-        if (!leafPositions[entry.researchId]) {
-            getLeafPositions(entry.researchId);
+        const id = entry.researchId;
+
+        if (
+            !slotAssignments.has(id) ||
+            slotAssignments.get(id).length === 0
+        ) {
+            assignSubtree(id);
         }
     });
 
-    // Csak a gyökércsomópontok kapnak külön függőleges pozíciót.
-    // Az előfeltétellel rendelkező kutatások megtartják
-    // a korábbi, leszármazottak alapján számított pozíciójukat.
-    const rootPositions = new Map();
+    // A végleges pozíciók kiszámítása.
 
-    roots.forEach((entry, index) => {
-        rootPositions.set(
-            entry.researchId,
-            50 + index * 120
-        );
-    });
+    const verticalGap = 120;
 
     return entries.map(entry => {
         const id = entry.researchId;
-        const slots = leafPositions[id] || [nextLeaf++];
+        const assignedSlots = slotAssignments.get(id) || [0];
 
         const averageSlot =
-            slots.reduce((sum, value) => sum + value, 0) /
-            slots.length;
-
-        const isRoot = rootPositions.has(id);
+            assignedSlots.reduce(
+                (sum, slot) => sum + slot,
+                0
+            ) / assignedSlots.length;
 
         return {
             id,
-            x: 50 + depths[id] * 250,
-            y: isRoot
-                ? rootPositions.get(id)
-                : 50 + averageSlot * 120
+            x: 50 + (depths.get(id) || 0) * 250,
+            y: 50 + averageSlot * verticalGap
         };
     });
 }
@@ -1029,7 +1072,6 @@ function drawNodes(entries, positions) {
 
         const category = getCategory(research.category);
 
-        // Közös tároló a kutatási tagnak és a lenyíló listának.
         const wrapper = document.createElement("div");
 
         wrapper.className = "research-node-wrapper";
@@ -1059,7 +1101,8 @@ function drawNodes(entries, positions) {
 
         node.dataset.researchId = research.id;
 
-        // A változatok automatikus felismerése.
+        // Változatok felismerése
+
         const variants = Array.isArray(research.failedVariants)
             ? research.failedVariants.filter(variant =>
                 variant &&
@@ -1078,8 +1121,6 @@ function drawNodes(entries, positions) {
 
         variantList.hidden = true;
 
-        // A lista minden elemét automatikusan létrehozzuk.
-
         variants.forEach(variant => {
             const variantButton = document.createElement("button");
 
@@ -1092,7 +1133,6 @@ function drawNodes(entries, positions) {
                 event.preventDefault();
                 event.stopPropagation();
 
-                // Csak a kiválasztott változat marad kijelölve.
                 variantList
                     .querySelectorAll(".failed-variant-option")
                     .forEach(option => {
@@ -1101,7 +1141,6 @@ function drawNodes(entries, positions) {
 
                 variantButton.classList.add("active");
 
-                // A kiválasztott változat adatainak megjelenítése.
                 showResearch(
                     research.id,
                     entry,
@@ -1112,7 +1151,7 @@ function drawNodes(entries, positions) {
             variantList.appendChild(variantButton);
         });
 
-        // A kutatási tag kattintása
+        // Kutatási tag kattintása
 
         node.addEventListener("click", event => {
             event.preventDefault();
@@ -1120,16 +1159,11 @@ function drawNodes(entries, positions) {
 
             const wasOpen = !variantList.hidden;
 
-            // Minden korábban nyitott lista bezárása.
             closeAllFailedVariantLists();
-
-            // Minden korábbi változat kijelölésének törlése.
             clearFailedVariantSelection();
 
-            // Az eredeti kutatás adatainak megjelenítése.
             showResearch(research.id, entry);
 
-            // Ha van változat, a saját listáját nyitjuk meg.
             if (variants.length > 0) {
                 variantList.hidden = wasOpen;
 
@@ -1288,8 +1322,6 @@ function setMaterials(value) {
 }
 
 // Kutatás adatlapja
-// A sikertelen változat csak a megadott mezőket írja felül.
-// Minden más adat az eredeti kutatásból származik.
 
 function showResearch(id, treeEntry, failedVariant = null) {
     const originalResearch = getResearch(id);
