@@ -36,19 +36,15 @@ const elements = {
 // Alapvető segédfüggvények
 
 function isZero(value) {
-    return (
-        typeof value === "string" &&
-        value.trim().toUpperCase() === "ZERO"
-    );
+    return typeof value === "string" &&
+        value.trim().toUpperCase() === "ZERO";
 }
 
 function isMissing(value) {
-    return (
-        value === undefined ||
+    return value === undefined ||
         value === null ||
         value === "" ||
-        (typeof value === "string" && value.trim() === "")
-    );
+        (typeof value === "string" && value.trim() === "");
 }
 
 function missing(value) {
@@ -66,34 +62,21 @@ function getCategory(name) {
 }
 
 function getResearch(id) {
-    return database.researches.find(item =>
-        item.id === id
-    );
+    return database.researches.find(item => item.id === id);
 }
 
 function getCurrentTree() {
-    return database.trees.find(tree =>
-        tree.id === selectedTreeId
-    );
+    return database.trees.find(tree => tree.id === selectedTreeId);
 }
 
 function setGroup(groupId, visible) {
     const group = document.getElementById(groupId);
-
-    if (group) {
-        group.hidden = !visible;
-    }
+    if (group) group.hidden = !visible;
 }
 
 function formatValue(value) {
-    if (Array.isArray(value)) {
-        return value.join(", ");
-    }
-
-    return value;
+    return Array.isArray(value) ? value.join(", ") : value;
 }
-
-// Kategóriaszín sötétítése
 
 function darkenColor(color, factor = 0.72) {
     if (
@@ -104,25 +87,18 @@ function darkenColor(color, factor = 0.72) {
     }
 
     const number = parseInt(color.slice(1), 16);
-
     const red = Math.round(((number >> 16) & 255) * factor);
     const green = Math.round(((number >> 8) & 255) * factor);
     const blue = Math.round((number & 255) * factor);
 
-    return (
-        "#" +
-        [red, green, blue]
-            .map(value => value.toString(16).padStart(2, "0"))
-            .join("")
-    );
+    return "#" + [red, green, blue]
+        .map(value => value.toString(16).padStart(2, "0"))
+        .join("");
 }
 
 function setTextField(elementId, groupId, value) {
     const element = document.getElementById(elementId);
-
-    if (!element) {
-        return;
-    }
+    if (!element) return;
 
     if (isZero(value)) {
         element.textContent = "";
@@ -137,9 +113,7 @@ function setTextField(elementId, groupId, value) {
 // Laboradatok kezelése
 
 function normalizeLaboratories(value) {
-    if (isZero(value) || isMissing(value)) {
-        return [];
-    }
+    if (isZero(value) || isMissing(value)) return [];
 
     const values = Array.isArray(value) ? value : [value];
 
@@ -151,8 +125,6 @@ function normalizeLaboratories(value) {
         )
         .map(item => item.trim());
 }
-
-// A laborokat csak az aktuális kutatási fából gyűjtjük ki.
 
 function collectLaboratories() {
     const tree = getCurrentTree();
@@ -166,22 +138,13 @@ function collectLaboratories() {
 
     (tree.researches || []).forEach(entry => {
         const research = getResearch(entry.researchId);
+        if (!research) return;
 
-        if (!research) {
-            return;
-        }
+        normalizeLaboratories(research.idealLaboratory)
+            .forEach(laboratory => laboratories.add(laboratory));
 
-        normalizeLaboratories(
-            research.idealLaboratory
-        ).forEach(laboratory => {
-            laboratories.add(laboratory);
-        });
-
-        normalizeLaboratories(
-            research.usableLaboratory
-        ).forEach(laboratory => {
-            laboratories.add(laboratory);
-        });
+        normalizeLaboratories(research.usableLaboratory)
+            .forEach(laboratory => laboratories.add(laboratory));
     });
 
     allLaboratories = [...laboratories].sort(
@@ -190,8 +153,6 @@ function collectLaboratories() {
 
     selectedLaboratories = new Set(allLaboratories);
 }
-
-// Laboratóriumlista kirajzolása
 
 function renderLaboratoryFilter() {
     elements.laboratoryList.innerHTML = "";
@@ -208,7 +169,6 @@ function renderLaboratoryFilter() {
         label.className = "laboratory-option";
 
         const checkbox = document.createElement("input");
-
         checkbox.type = "checkbox";
         checkbox.checked = selectedLaboratories.has(laboratory);
         checkbox.value = laboratory;
@@ -227,34 +187,24 @@ function renderLaboratoryFilter() {
         const text = document.createElement("span");
         text.textContent = laboratory;
 
-        label.appendChild(checkbox);
-        label.appendChild(text);
-
+        label.append(checkbox, text);
         elements.laboratoryList.appendChild(label);
     });
 
     applyLaboratoryFilter();
 }
 
-// Minden labor kijelölése
-
 function selectAllLaboratories() {
     selectedLaboratories = new Set(allLaboratories);
-
     renderLaboratoryFilter();
     applyLaboratoryFilter();
 }
-
-// Minden labor kijelölésének törlése
 
 function clearAllLaboratories() {
     selectedLaboratories.clear();
-
     renderLaboratoryFilter();
     applyLaboratoryFilter();
 }
-
-// Megnézi, hogy egy kutatás laborjai közül van-e kijelölt.
 
 function hasSelectedLaboratory(research) {
     const researchLaboratories = [
@@ -262,44 +212,28 @@ function hasSelectedLaboratory(research) {
         ...normalizeLaboratories(research.usableLaboratory)
     ];
 
-    if (researchLaboratories.length === 0) {
-        return true;
-    }
+    if (researchLaboratories.length === 0) return true;
 
     return researchLaboratories.some(laboratory =>
         selectedLaboratories.has(laboratory)
     );
 }
 
-// Laboratóriumszűrés alkalmazása
-
 function applyLaboratoryFilter() {
-    const nodes = elements.nodes.querySelectorAll(
-        ".research-node"
-    );
+    const nodes = elements.nodes.querySelectorAll(".research-node");
 
     nodes.forEach(node => {
-        const research = getResearch(
-            node.dataset.researchId
-        );
-
-        if (!research) {
-            return;
-        }
-
-        const visible = hasSelectedLaboratory(research);
+        const research = getResearch(node.dataset.researchId);
+        if (!research) return;
 
         node.classList.toggle(
             "lab-dimmed",
-            !visible
+            !hasSelectedLaboratory(research)
         );
     });
 
     const tree = getCurrentTree();
-
-    if (tree) {
-        drawConnections(tree.researches || []);
-    }
+    if (tree) drawConnections(tree.researches || []);
 }
 
 // Fandom JSONP betöltés
@@ -336,17 +270,11 @@ function loadWikiJsonp() {
 
             const timeout = setTimeout(() => {
                 cleanup();
-
-                reject(
-                    new Error(
-                        "Az API-kérés időtúllépés miatt megszakadt."
-                    )
-                );
+                reject(new Error("Az API-kérés időtúllépés miatt megszakadt."));
             }, 15000);
 
             function cleanup() {
                 if (finished) return;
-
                 finished = true;
                 clearTimeout(timeout);
                 script.remove();
@@ -360,13 +288,7 @@ function loadWikiJsonp() {
 
             script.onerror = () => {
                 cleanup();
-
-                reject(
-                    new Error(
-                        "Az API-végpont nem töltődött be: " +
-                        apiUrl
-                    )
-                );
+                reject(new Error("Az API-végpont nem töltődött be: " + apiUrl));
             };
 
             document.head.appendChild(script);
@@ -381,12 +303,7 @@ function loadWikiJsonp() {
                 return await tryEndpoint(apiUrl);
             } catch (error) {
                 lastError = error;
-
-                console.warn(
-                    "A Fandom API-végpont nem működött:",
-                    apiUrl,
-                    error
-                );
+                console.warn("A Fandom API-végpont nem működött:", apiUrl, error);
             }
         }
 
@@ -400,104 +317,75 @@ function loadWikiJsonp() {
 // Adatbázis betöltése
 
 async function loadDatabase() {
-    elements.status.textContent =
-        "Pinguána Wiki-adatok betöltése...";
-
+    elements.status.textContent = "Pinguána Wiki-adatok betöltése...";
     elements.reloadButton.disabled = true;
 
     try {
         const result = await loadWikiJsonp();
 
         if (result.error) {
-            throw new Error(
-                result.error.info || "Fandom API-hiba."
-            );
+            throw new Error(result.error.info || "Fandom API-hiba.");
         }
 
         if (!result.parse || !result.parse.text) {
-            throw new Error(
-                "A Fandom API nem adott vissza feldolgozható adatot."
-            );
+            throw new Error("A Fandom API nem adott vissza feldolgozható adatot.");
         }
 
-        const html =
-            typeof result.parse.text === "string"
-                ? result.parse.text
-                : result.parse.text["*"];
+        const html = typeof result.parse.text === "string"
+            ? result.parse.text
+            : result.parse.text["*"];
 
         if (!html) {
-            throw new Error(
-                "A Fandom API üres oldalt adott vissza."
-            );
+            throw new Error("A Fandom API üres oldalt adott vissza.");
         }
 
-        const documentFromWiki =
-            new DOMParser().parseFromString(
-                html,
-                "text/html"
-            );
+        const documentFromWiki = new DOMParser().parseFromString(
+            html,
+            "text/html"
+        );
 
-        const jsonText =
-            documentFromWiki.body.textContent.trim();
+        const jsonText = documentFromWiki.body.textContent.trim();
 
         if (!jsonText) {
-            throw new Error(
-                "A Fandom API oldala nem tartalmaz JSON-adatot."
-            );
+            throw new Error("A Fandom API oldala nem tartalmaz JSON-adatot.");
         }
 
         database = JSON.parse(jsonText);
-
         validateDatabase();
 
-        selectedTreeId =
-            database.defaultTree ||
-            database.trees[0]?.id;
+        selectedTreeId = database.defaultTree || database.trees[0]?.id;
 
         selectedResearchId = null;
         selectedFailedVariantId = null;
         highlightedPath = [];
 
         renderTreePicker();
-
         collectLaboratories();
         renderLaboratoryFilter();
-
         renderTree();
 
         elements.status.textContent =
             "Az adatok sikeresen betöltődtek a Pinguána Wikiről.";
 
         elements.lastUpdated.textContent =
-            "Utoljára frissítve: " +
-            new Date().toLocaleString("hu-HU");
+            "Utoljára frissítve: " + new Date().toLocaleString("hu-HU");
 
     } catch (error) {
         console.error("Kutatási adatbázis hiba:", error);
-
         elements.status.textContent =
-            "Nem sikerült betölteni az adatokat: " +
-            error.message;
-
+            "Nem sikerült betölteni az adatokat: " + error.message;
     } finally {
         elements.reloadButton.disabled = false;
     }
 }
 
 function validateDatabase() {
-    if (
-        !database ||
-        !Array.isArray(database.researches)
-    ) {
-        throw new Error(
-            "Hiányzik a researches adatlista."
-        );
+    if (!database || !Array.isArray(database.researches)) {
+        throw new Error("Hiányzik a researches adatlista.");
     }
 
     if (!Array.isArray(database.trees)) {
-        throw new Error(
-            "Hiányzik a trees adatlista."
-        );
+        throw new Error("Hiányzik a trees adatlista.");
     }
 
     if (!Array.isArray(database.categories)) {
@@ -512,10 +400,8 @@ function renderTreePicker() {
 
     database.trees.forEach(tree => {
         const option = document.createElement("option");
-
         option.value = tree.id;
         option.textContent = tree.name;
-
         elements.treeSelect.appendChild(option);
     });
 
@@ -534,7 +420,6 @@ function renderTree() {
     }
 
     elements.treeTitle.textContent = tree.name;
-
     elements.treeDescription.textContent =
         "A kutatási fa elemei és kapcsolatai";
 
@@ -550,18 +435,14 @@ function renderTree() {
     const entries = tree.researches || [];
 
     if (entries.length === 0) {
-        elements.status.textContent =
-            "Ez a kutatási fa még üres.";
+        elements.status.textContent = "Ez a kutatási fa még üres.";
         return;
     }
 
     const positions = calculatePositions(entries);
 
-    const maxX =
-        Math.max(...positions.map(p => p.x)) + 230;
-
-    const maxY =
-        Math.max(...positions.map(p => p.y)) + 150;
+    const maxX = Math.max(...positions.map(p => p.x)) + 230;
+    const maxY = Math.max(...positions.map(p => p.y)) + 150;
 
     elements.treeCanvas.style.position = "relative";
     elements.treeCanvas.style.width = maxX + "px";
@@ -583,16 +464,8 @@ function renderTree() {
     elements.nodes.style.height = "100%";
     elements.nodes.style.zIndex = "1";
 
-    elements.connections.setAttribute(
-        "viewBox",
-        `0 0 ${maxX} ${maxY}`
-    );
-
-    elements.connections.setAttribute(
-        "preserveAspectRatio",
-        "none"
-    );
-
+    elements.connections.setAttribute("viewBox", `0 0 ${maxX} ${maxY}`);
+    elements.connections.setAttribute("preserveAspectRatio", "none");
     elements.connections.setAttribute("width", maxX);
     elements.connections.setAttribute("height", maxY);
 
@@ -604,23 +477,49 @@ function renderTree() {
         applyLaboratoryFilter();
     });
 
-    elements.status.textContent =
-        entries.length + " kutatás ebben a fában.";
+    elements.status.textContent = entries.length + " kutatás ebben a fában.";
 }
 
 // KUTATÁSI POZÍCIÓK KISZÁMÍTÁSA
-// A közös leszármazottakat csak egyszer helyezzük el.
-// A szülőcsomópontok a gyermekeik pozíciójához igazodnak.
-// A vízszintes távolság változatlanul 250 pixel.
+// Az azonos mélységben lévő csomópontok mindig külön sorba kerülnek.
+// A minimális függőleges távolság 120 px.
+// A vízszintes távolság változatlanul 250 px.
 
 function calculatePositions(entries) {
-    const entryIds = new Set(
-        entries.map(entry => entry.researchId)
-    );
+    const entryIds = new Set(entries.map(entry => entry.researchId));
 
     const entryMap = new Map(
         entries.map(entry => [entry.researchId, entry])
     );
+
+    const depths = new Map();
+    const visitingDepth = new Set();
+
+    function getDepth(id) {
+        if (depths.has(id)) return depths.get(id);
+        if (visitingDepth.has(id)) return 0;
+
+        visitingDepth.add(id);
+
+        const entry = entryMap.get(id);
+        const prerequisites = (entry?.prerequisite || [])
+            .filter(parentId => entryIds.has(parentId));
+
+        let depth = 0;
+
+        if (prerequisites.length > 0) {
+            depth = Math.max(
+                ...prerequisites.map(parentId => getDepth(parentId) + 1)
+            );
+        }
+
+        visitingDepth.delete(id);
+        depths.set(id, depth);
+
+        return depth;
+    }
+
+    entries.forEach(entry => getDepth(entry.researchId));
 
     const children = new Map();
 
@@ -628,143 +527,142 @@ function calculatePositions(entries) {
         children.set(entry.researchId, []);
     });
 
-    // Gyermekkapcsolatok létrehozása.
     entries.forEach(entry => {
         const childId = entry.researchId;
 
         (entry.prerequisite || []).forEach(parentId => {
-            if (
-                children.has(parentId) &&
-                !children.get(parentId).includes(childId)
-            ) {
+            if (children.has(parentId)) {
                 children.get(parentId).push(childId);
             }
         });
     });
 
-    // Mélység meghatározása az előfeltételek alapján.
-    const depths = new Map();
-    const depthVisiting = new Set();
-
-    function getDepth(id) {
-        if (depths.has(id)) {
-            return depths.get(id);
-        }
-
-        if (depthVisiting.has(id)) {
-            return 0;
-        }
-
-        depthVisiting.add(id);
-
-        const entry = entryMap.get(id);
-
-        const parents = (entry?.prerequisite || [])
-            .filter(parentId => entryIds.has(parentId));
-
-        let depth = 0;
-
-        if (parents.length > 0) {
-            depth = Math.max(
-                ...parents.map(parentId =>
-                    getDepth(parentId) + 1
-                )
-            );
-        }
-
-        depthVisiting.delete(id);
-        depths.set(id, depth);
-
-        return depth;
-    }
+    const slotAssignments = new Map();
 
     entries.forEach(entry => {
-        getDepth(entry.researchId);
+        slotAssignments.set(entry.researchId, []);
     });
 
-    // Függőleges pozíciók kiosztása.
-    // Egy csomópont csak egyszer kaphat pozíciót.
+    let nextLeaf = 0;
 
-    const verticalPositions = new Map();
-    const visiting = new Set();
-
-    let nextSlot = 0;
-
-    function assignPosition(id) {
-        if (verticalPositions.has(id)) {
-            return verticalPositions.get(id);
+    function addSlot(id, slot) {
+        if (!slotAssignments.has(id)) {
+            slotAssignments.set(id, []);
         }
 
-        // Ciklikus kapcsolat elleni védelem.
-        if (visiting.has(id)) {
-            return nextSlot++;
-        }
-
-        visiting.add(id);
-
-        const childIds = children.get(id) || [];
-
-        const childPositions = childIds.map(childId =>
-            assignPosition(childId)
-        );
-
-        let position;
-
-        if (childPositions.length === 0) {
-            // Levélcsomópont.
-            position = nextSlot++;
-        } else {
-            // A szülő a gyermekei közé kerül.
-            position =
-                childPositions.reduce(
-                    (sum, value) => sum + value,
-                    0
-                ) / childPositions.length;
-        }
-
-        visiting.delete(id);
-
-        verticalPositions.set(id, position);
-
-        return position;
+        slotAssignments.get(id).push(slot);
     }
 
-    // Gyökércsomópontok megkeresése.
+    function assignSubtree(id, currentPath = new Set()) {
+        if (currentPath.has(id)) {
+            const slot = nextLeaf++;
+            addSlot(id, slot);
+            return [slot];
+        }
+
+        const nextPath = new Set(currentPath);
+        nextPath.add(id);
+
+        const childIds = (children.get(id) || [])
+            .filter(childId => !nextPath.has(childId));
+
+        if (childIds.length === 0) {
+            const slot = nextLeaf++;
+            addSlot(id, slot);
+            return [slot];
+        }
+
+        let descendantSlots = [];
+
+        childIds.forEach(childId => {
+            const childSlots = assignSubtree(childId, nextPath);
+            descendantSlots = descendantSlots.concat(childSlots);
+        });
+
+        const averageSlot = descendantSlots.reduce(
+            (sum, slot) => sum + slot,
+            0
+        ) / descendantSlots.length;
+
+        addSlot(id, averageSlot);
+
+        return descendantSlots;
+    }
+
     const roots = entries.filter(entry =>
-        !(entry.prerequisite || []).some(parentId =>
-            entryIds.has(parentId)
-        )
+        !(entry.prerequisite || []).some(parentId => entryIds.has(parentId))
     );
 
-    // A gyökerekből induló ágak elhelyezése.
-    roots.forEach(entry => {
-        assignPosition(entry.researchId);
-    });
+    roots.forEach(entry => assignSubtree(entry.researchId));
 
-    // A gyökérből nem elérhető elemek kezelése.
     entries.forEach(entry => {
-        if (!verticalPositions.has(entry.researchId)) {
-            assignPosition(entry.researchId);
+        const id = entry.researchId;
+
+        if (
+            !slotAssignments.has(id) ||
+            slotAssignments.get(id).length === 0
+        ) {
+            assignSubtree(id);
         }
     });
 
-    // A legfelső csomópont a lehető legfelülre kerül.
-    const minPosition = Math.min(
-        ...verticalPositions.values()
-    );
+    // Először kiszámítjuk a csomópontok eredeti, átlagolt pozícióját.
 
-    const verticalGap = 120;
-
-    return entries.map(entry => {
+    const verticalPositions = entries.map(entry => {
         const id = entry.researchId;
-        const position = verticalPositions.get(id) ?? 0;
+        const assignedSlots = slotAssignments.get(id) || [0];
+
+        const averageSlot = assignedSlots.reduce(
+            (sum, slot) => sum + slot,
+            0
+        ) / assignedSlots.length;
 
         return {
             id,
-            x: 50 + (depths.get(id) || 0) * 250,
-            y: 50 + (position - minPosition) * verticalGap
+            depth: depths.get(id) || 0,
+            originalSlot: averageSlot
         };
     });
+
+    // Mélységenként külön csoportosítjuk a csomópontokat.
+    // Ez akadályozza meg, hogy két azonos oszlopban lévő
+    // csomópont ugyanarra a függőleges helyre kerüljön.
+
+    const nodesByDepth = new Map();
+
+    verticalPositions.forEach(position => {
+        if (!nodesByDepth.has(position.depth)) {
+            nodesByDepth.set(position.depth, []);
+        }
+
+        nodesByDepth.get(position.depth).push(position);
+    });
+
+    const finalYPositions = new Map();
+    const verticalGap = 120;
+
+    nodesByDepth.forEach(group => {
+        // Megtartjuk az eredeti sorrendet, de az azonos
+        // mélységű elemeknek külön, 120 px-es sorokat adunk.
+
+        group.sort((a, b) =>
+            a.originalSlot - b.originalSlot ||
+            String(a.id).localeCompare(String(b.id), "hu")
+        );
+
+        group.forEach((position, index) => {
+            finalYPositions.set(
+                position.id,
+                50 + index * verticalGap
+            );
+        });
+    });
+
+    return entries.map(entry => ({
+        id: entry.researchId,
+        x: 50 + (depths.get(entry.researchId) || 0) * 250,
+        y: finalYPositions.get(entry.researchId) ?? 50
+    }));
 }
 
 // Legrövidebb útvonal keresése a gyökértől
@@ -774,9 +672,7 @@ function findShortestPath(entries, targetId) {
         entries.map(entry => [entry.researchId, entry])
     );
 
-    if (!entryMap.has(targetId)) {
-        return [];
-    }
+    if (!entryMap.has(targetId)) return [];
 
     const roots = entries
         .filter(entry =>
@@ -786,15 +682,9 @@ function findShortestPath(entries, targetId) {
         )
         .map(entry => entry.researchId);
 
-    if (roots.length === 0) {
-        return [];
-    }
+    if (roots.length === 0) return [];
 
-    const queue = [{
-        id: targetId,
-        path: [targetId]
-    }];
-
+    const queue = [{ id: targetId, path: [targetId] }];
     const visitedDepth = new Map();
     visitedDepth.set(targetId, 0);
 
@@ -806,7 +696,6 @@ function findShortestPath(entries, targetId) {
         }
 
         const entry = entryMap.get(current.id);
-
         const parents = (entry?.prerequisite || [])
             .filter(parentId => entryMap.has(parentId));
 
@@ -836,13 +725,9 @@ function findShortestPath(entries, targetId) {
 
 function screenPointToSvg(svg, screenX, screenY) {
     const matrix = svg.getScreenCTM();
-
-    if (!matrix) {
-        return null;
-    }
+    if (!matrix) return null;
 
     const point = svg.createSVGPoint();
-
     point.x = screenX;
     point.y = screenY;
 
@@ -853,15 +738,13 @@ function screenPointToSvg(svg, screenX, screenY) {
 
 function drawConnections(entries) {
     const svg = elements.connections;
-
     svg.innerHTML = "";
 
     const pathEdges = new Set();
 
     for (let i = 0; i < highlightedPath.length - 1; i++) {
         pathEdges.add(
-            highlightedPath[i] + "->" +
-            highlightedPath[i + 1]
+            highlightedPath[i] + "->" + highlightedPath[i + 1]
         );
     }
 
@@ -870,24 +753,17 @@ function drawConnections(entries) {
             `[data-research-id="${CSS.escape(entry.researchId)}"]`
         );
 
-        if (!childNode) {
-            return;
-        }
+        if (!childNode) return;
 
         (entry.prerequisite || []).forEach(parentId => {
             const parentNode = elements.nodes.querySelector(
                 `[data-research-id="${CSS.escape(parentId)}"]`
             );
 
-            if (!parentNode) {
-                return;
-            }
+            if (!parentNode) return;
 
-            const parentRect =
-                parentNode.getBoundingClientRect();
-
-            const childRect =
-                childNode.getBoundingClientRect();
+            const parentRect = parentNode.getBoundingClientRect();
+            const childRect = childNode.getBoundingClientRect();
 
             const start = screenPointToSvg(
                 svg,
@@ -901,9 +777,7 @@ function drawConnections(entries) {
                 childRect.top + childRect.height / 2
             );
 
-            if (!start || !end) {
-                return;
-            }
+            if (!start || !end) return;
 
             const path = document.createElementNS(
                 "http://www.w3.org/2000/svg",
@@ -913,8 +787,7 @@ function drawConnections(entries) {
             let pathData;
 
             if (Math.abs(start.y - end.y) < 1) {
-                pathData =
-                    `M ${start.x} ${start.y} H ${end.x}`;
+                pathData = `M ${start.x} ${start.y} H ${end.x}`;
             } else {
                 const middleX = (start.x + end.x) / 2;
 
@@ -928,8 +801,9 @@ function drawConnections(entries) {
 
             path.setAttribute("d", pathData);
 
-            const isHighlighted =
-                pathEdges.has(parentId + "->" + entry.researchId);
+            const isHighlighted = pathEdges.has(
+                parentId + "->" + entry.researchId
+            );
 
             path.setAttribute(
                 "class",
@@ -939,39 +813,22 @@ function drawConnections(entries) {
             );
 
             path.setAttribute("fill", "none");
-
-            path.setAttribute(
-                "stroke",
-                isHighlighted ? "#f0a52b" : "#8994a5"
-            );
-
-            path.setAttribute(
-                "stroke-width",
-                isHighlighted ? "6" : "3"
-            );
-
+            path.setAttribute("stroke", isHighlighted ? "#f0a52b" : "#8994a5");
+            path.setAttribute("stroke-width", isHighlighted ? "6" : "3");
             path.setAttribute("stroke-linecap", "round");
             path.setAttribute("stroke-linejoin", "round");
 
-            const parentDimmed =
-                parentNode.classList.contains("lab-dimmed");
-
-            const childDimmed =
-                childNode.classList.contains("lab-dimmed");
+            const parentDimmed = parentNode.classList.contains("lab-dimmed");
+            const childDimmed = childNode.classList.contains("lab-dimmed");
 
             const pathDimmed =
                 highlightedPath.length > 0 && !isHighlighted;
 
-            const laboratoryDimmed =
-                parentDimmed || childDimmed;
-
+            const laboratoryDimmed = parentDimmed || childDimmed;
             const dimmed =
                 !isHighlighted && (pathDimmed || laboratoryDimmed);
 
-            path.classList.toggle(
-                "connection-dimmed",
-                dimmed
-            );
+            path.classList.toggle("connection-dimmed", dimmed);
 
             path.setAttribute(
                 "opacity",
@@ -999,8 +856,6 @@ function closeAllFailedVariantLists() {
         });
 }
 
-// Sikertelen változatok kijelölésének törlése
-
 function clearFailedVariantSelection() {
     selectedFailedVariantId = null;
 
@@ -1018,23 +873,17 @@ function drawNodes(entries, positions) {
 
     entries.forEach(entry => {
         const research = getResearch(entry.researchId);
-
-        if (!research) {
-            return;
-        }
+        if (!research) return;
 
         const position = positions.find(item =>
             item.id === entry.researchId
         );
 
-        if (!position) {
-            return;
-        }
+        if (!position) return;
 
         const category = getCategory(research.category);
 
         const wrapper = document.createElement("div");
-
         wrapper.className = "research-node-wrapper";
         wrapper.style.position = "absolute";
         wrapper.style.left = position.x + "px";
@@ -1043,26 +892,18 @@ function drawNodes(entries, positions) {
         wrapper.style.overflow = "visible";
         wrapper.style.zIndex = "2";
 
-        // Kutatási tag
-
         const node = document.createElement("button");
-
         node.type = "button";
         node.className = "research-node";
         node.textContent = missing(research.name);
-
         node.style.position = "relative";
         node.style.left = "0";
         node.style.top = "0";
         node.style.width = "100%";
         node.style.zIndex = "2";
-
         node.style.backgroundColor = category.color;
         node.style.color = category.textColor;
-
         node.dataset.researchId = research.id;
-
-        // Változatok felismerése
 
         const variants = Array.isArray(research.failedVariants)
             ? research.failedVariants.filter(variant =>
@@ -1072,19 +913,13 @@ function drawNodes(entries, positions) {
             )
             : [];
 
-        // Lenyíló lista
-
         const variantList = document.createElement("div");
-
         variantList.className = "failed-variants-list";
-        variantList.style.backgroundColor =
-            darkenColor(category.color);
-
+        variantList.style.backgroundColor = darkenColor(category.color);
         variantList.hidden = true;
 
         variants.forEach(variant => {
             const variantButton = document.createElement("button");
-
             variantButton.type = "button";
             variantButton.className = "failed-variant-option";
             variantButton.textContent = missing(variant.name);
@@ -1096,23 +931,14 @@ function drawNodes(entries, positions) {
 
                 variantList
                     .querySelectorAll(".failed-variant-option")
-                    .forEach(option => {
-                        option.classList.remove("active");
-                    });
+                    .forEach(option => option.classList.remove("active"));
 
                 variantButton.classList.add("active");
-
-                showResearch(
-                    research.id,
-                    entry,
-                    variant
-                );
+                showResearch(research.id, entry, variant);
             });
 
             variantList.appendChild(variantButton);
         });
-
-        // Kutatási tag kattintása
 
         node.addEventListener("click", event => {
             event.preventDefault();
@@ -1127,9 +953,7 @@ function drawNodes(entries, positions) {
 
             if (variants.length > 0) {
                 variantList.hidden = wasOpen;
-
-                wrapper.style.zIndex =
-                    wasOpen ? "2" : "9999";
+                wrapper.style.zIndex = wasOpen ? "2" : "9999";
             }
         });
 
@@ -1146,30 +970,19 @@ function drawNodes(entries, positions) {
 // Kiemelés frissítése
 
 function updatePathHighlight(entries) {
-    const nodes = elements.nodes.querySelectorAll(
-        ".research-node"
-    );
-
+    const nodes = elements.nodes.querySelectorAll(".research-node");
     const pathSet = new Set(highlightedPath);
 
     nodes.forEach(node => {
         const id = node.dataset.researchId;
         const onPath = pathSet.has(id);
 
-        node.classList.toggle(
-            "path-highlighted",
-            onPath
-        );
-
+        node.classList.toggle("path-highlighted", onPath);
         node.classList.toggle(
             "path-dimmed",
             highlightedPath.length > 0 && !onPath
         );
-
-        node.classList.toggle(
-            "selected",
-            id === selectedResearchId
-        );
+        node.classList.toggle("selected", id === selectedResearchId);
     });
 
     drawConnections(entries);
@@ -1191,7 +1004,6 @@ function clearSelection() {
 
     closeAllFailedVariantLists();
     clearFailedVariantSelection();
-
     showEmptyDetails();
 
     const tree = getCurrentTree();
@@ -1214,7 +1026,6 @@ function addListItem(list, text) {
 
 function setLaboratoryDetail(listId, groupId, value) {
     const list = document.getElementById(listId);
-
     list.innerHTML = "";
 
     const laboratories = normalizeLaboratories(value);
@@ -1235,10 +1046,7 @@ function setLaboratoryDetail(listId, groupId, value) {
 // Alapanyagok megjelenítése
 
 function setMaterials(value) {
-    const materials = document.getElementById(
-        "detailMaterials"
-    );
-
+    const materials = document.getElementById("detailMaterials");
     materials.innerHTML = "";
 
     if (isZero(value)) {
@@ -1261,14 +1069,10 @@ function setMaterials(value) {
                 addListItem(materials, "Adat hiányos");
                 setGroup("detailMaterialsGroup", true);
             }
-
             return;
         }
 
-        materialList.forEach(material => {
-            addListItem(materials, material);
-        });
-
+        materialList.forEach(material => addListItem(materials, material));
         setGroup("detailMaterialsGroup", true);
         return;
     }
@@ -1286,10 +1090,7 @@ function setMaterials(value) {
 
 function showResearch(id, treeEntry, failedVariant = null) {
     const originalResearch = getResearch(id);
-
-    if (!originalResearch) {
-        return;
-    }
+    if (!originalResearch) return;
 
     const research = failedVariant
         ? {
@@ -1301,20 +1102,16 @@ function showResearch(id, treeEntry, failedVariant = null) {
         : originalResearch;
 
     selectedResearchId = id;
-    selectedFailedVariantId =
-        failedVariant ? failedVariant.id : null;
+    selectedFailedVariantId = failedVariant ? failedVariant.id : null;
 
     const tree = getCurrentTree();
     const entries = tree?.researches || [];
 
     highlightedPath = findShortestPath(entries, id);
-
     updatePathHighlight(entries);
 
     const category = getCategory(research.category);
-
-    const categoryElement =
-        document.getElementById("detailCategory");
+    const categoryElement = document.getElementById("detailCategory");
 
     if (isZero(research.category)) {
         categoryElement.hidden = true;
@@ -1325,50 +1122,25 @@ function showResearch(id, treeEntry, failedVariant = null) {
         categoryElement.style.color = category.textColor;
     }
 
-    setGroup(
-        "detailCategoryGroup",
-        !isZero(research.category)
-    );
+    setGroup("detailCategoryGroup", !isZero(research.category));
 
-    document.getElementById(
-        "detailCategoryName"
-    ).textContent = missing(research.category);
+    document.getElementById("detailCategoryName").textContent =
+        missing(research.category);
 
     elements.emptyDetails.hidden = true;
     elements.researchDetails.hidden = false;
 
-    document.getElementById(
-        "detailName"
-    ).textContent = missing(research.name);
+    document.getElementById("detailName").textContent =
+        missing(research.name);
 
-    setTextField(
-        "detailDescription",
-        "detailDescriptionGroup",
-        research.description
-    );
-
-    setTextField(
-        "detailTime",
-        "detailTimeGroup",
-        research.researchTime
-    );
-
-    setTextField(
-        "detailCondition",
-        "detailConditionGroup",
-        research.condition
-    );
-
-    setTextField(
-        "detailCost",
-        "detailCostGroup",
-        research.cost
-    );
+    setTextField("detailDescription", "detailDescriptionGroup", research.description);
+    setTextField("detailTime", "detailTimeGroup", research.researchTime);
+    setTextField("detailCondition", "detailConditionGroup", research.condition);
+    setTextField("detailCost", "detailCostGroup", research.cost);
 
     // Kép
 
-    const image =
-        document.getElementById("detailImage");
+    const image = document.getElementById("detailImage");
 
     if (isZero(research.image)) {
         image.hidden = true;
@@ -1382,23 +1154,16 @@ function showResearch(id, treeEntry, failedVariant = null) {
             image.src = CONFIG.fallbackImage;
         };
 
-        image.src =
-            research.image || CONFIG.fallbackImage;
+        image.src = research.image || CONFIG.fallbackImage;
     }
 
-    // Alapanyagok
-
     setMaterials(research.materials);
-
-    // Ideális laboratórium
 
     setLaboratoryDetail(
         "detailIdealLaboratory",
         "detailIdealLaboratoryGroup",
         research.idealLaboratory
     );
-
-    // Használható laboratórium
 
     setLaboratoryDetail(
         "detailUsableLaboratory",
@@ -1408,13 +1173,10 @@ function showResearch(id, treeEntry, failedVariant = null) {
 
     // Kutatási előfeltételek
 
-    const prerequisites =
-        document.getElementById("detailPrerequisites");
-
+    const prerequisites = document.getElementById("detailPrerequisites");
     prerequisites.innerHTML = "";
 
-    const prerequisiteIds =
-        treeEntry?.prerequisite || [];
+    const prerequisiteIds = treeEntry?.prerequisite || [];
 
     if (prerequisiteIds.length > 0) {
         prerequisiteIds.forEach(parentId => {
@@ -1422,9 +1184,7 @@ function showResearch(id, treeEntry, failedVariant = null) {
 
             addListItem(
                 prerequisites,
-                parent
-                    ? missing(parent.name)
-                    : "Adat hiányos"
+                parent ? missing(parent.name) : "Adat hiányos"
             );
         });
     } else {
@@ -1439,24 +1199,17 @@ function showResearch(id, treeEntry, failedVariant = null) {
 
 // Kutatási fa váltása
 
-elements.treeSelect.addEventListener(
-    "change",
-    event => {
-        selectedTreeId = event.target.value;
+elements.treeSelect.addEventListener("change", event => {
+    selectedTreeId = event.target.value;
 
-        collectLaboratories();
-        renderLaboratoryFilter();
-
-        renderTree();
-    }
-);
+    collectLaboratories();
+    renderLaboratoryFilter();
+    renderTree();
+});
 
 // Adatok újratöltése
 
-elements.reloadButton.addEventListener(
-    "click",
-    loadDatabase
-);
+elements.reloadButton.addEventListener("click", loadDatabase);
 
 // Laborok kijelölése
 
@@ -1472,26 +1225,19 @@ elements.clearAllLaboratories.addEventListener(
 
 // Kattintás a fa üres területére: kijelölés törlése
 
-elements.treeViewport.addEventListener(
-    "click",
-    event => {
-        if (!event.target.closest(".research-node-wrapper")) {
-            clearSelection();
-        }
+elements.treeViewport.addEventListener("click", event => {
+    if (!event.target.closest(".research-node-wrapper")) {
+        clearSelection();
     }
-);
+});
 
 // Átméretezéskor vonalak újrarajzolása
 
 window.addEventListener("resize", () => {
-    if (!database || !getCurrentTree()) {
-        return;
-    }
+    if (!database || !getCurrentTree()) return;
 
     requestAnimationFrame(() => {
-        drawConnections(
-            getCurrentTree().researches || []
-        );
+        drawConnections(getCurrentTree().researches || []);
     });
 });
 
