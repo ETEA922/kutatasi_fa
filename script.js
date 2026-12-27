@@ -7,14 +7,12 @@ const CONFIG = {
 
 let database = null;
 let selectedResearchId = null;
+let selectedFailedVariantId = null;
 let selectedTreeId = null;
 let highlightedPath = [];
 
 let allLaboratories = [];
 let selectedLaboratories = new Set();
-
-let openFailedVariantsId = null;
-let selectedFailedVariantId = null;
 
 const elements = {
     treeSelect: document.getElementById("treeSelect"),
@@ -55,6 +53,29 @@ function isMissing(value) {
 
 function missing(value) {
     return isMissing(value) ? "Adat hiányos" : value;
+}
+
+function darkenColor(hex, amount = 0.28) {
+    const value = String(hex || "#9664c7").replace("#", "");
+
+    if (!/^[0-9a-f]{6}$/i.test(value)) {
+        return "#49345f";
+    }
+
+    const channels = [0, 2, 4].map(index =>
+        Math.max(
+            0,
+            Math.round(
+                parseInt(value.slice(index, index + 2), 16) *
+                (1 - amount)
+            )
+        )
+    );
+
+    return "#" +
+        channels.map(channel =>
+            channel.toString(16).padStart(2, "0")
+        ).join("");
 }
 
 function getCategory(name) {
@@ -112,284 +133,6 @@ function setTextField(elementId, groupId, value) {
     setGroup(groupId, true);
 }
 
-// Sikertelen variánsok
-
-function getFailedVariants(research) {
-    if (!research || !Array.isArray(research.failedVariants)) {
-        return [];
-    }
-
-    return research.failedVariants.filter(variant => {
-        return (
-            variant &&
-            typeof variant === "object" &&
-            !isZero(variant.name) &&
-            !isMissing(variant.name)
-        );
-    });
-}
-
-// Kategóriaszín sötétítése
-
-function darkenColor(color, amount = 0.38) {
-    if (typeof color !== "string") {
-        return "#252b38";
-    }
-
-    let hex = color.trim().replace("#", "");
-
-    if (hex.length === 3) {
-        hex = hex.split("").map(char => char + char).join("");
-    }
-
-    if (!/^[0-9a-fA-F]{6}$/.test(hex)) {
-        return "#252b38";
-    }
-
-    const number = parseInt(hex, 16);
-
-    const red = (number >> 16) & 255;
-    const green = (number >> 8) & 255;
-    const blue = number & 255;
-
-    const factor = 1 - amount;
-
-    const darkRed = Math.round(red * factor);
-    const darkGreen = Math.round(green * factor);
-    const darkBlue = Math.round(blue * factor);
-
-    return (
-        "#" +
-        [darkRed, darkGreen, darkBlue]
-            .map(value => value.toString(16).padStart(2, "0"))
-            .join("")
-    );
-}
-
-// Variánsmenü bezárása
-
-function closeFailedVariantsMenu() {
-    openFailedVariantsId = null;
-    selectedFailedVariantId = null;
-
-    elements.nodes
-        .querySelectorAll(".failed-variants-menu")
-        .forEach(menu => menu.remove());
-}
-
-// A változott mezők emberi nevei
-
-const failedVariantFieldNames = {
-    researchTime: "Kutatási idő",
-    condition: "Kutatási feltétel",
-    cost: "Költség",
-    materials: "Alapanyagok",
-    idealLaboratory: "Ideális laboratórium",
-    usableLaboratory: "Használható laboratórium",
-    category: "Kategória",
-    image: "Kép",
-    description: "Leírás"
-};
-
-// Egy változott adat megjelenítése
-
-function appendFailedVariantChange(container, field, value) {
-    if (isZero(value) || isMissing(value)) {
-        return;
-    }
-
-    const item = document.createElement("div");
-    item.className = "failed-variant-change";
-
-    const label = document.createElement("div");
-    label.className = "failed-variant-change-label";
-
-    label.textContent =
-        failedVariantFieldNames[field] || field;
-
-    const content = document.createElement("div");
-    content.className = "failed-variant-change-value";
-
-    if (Array.isArray(value)) {
-        const list = document.createElement("ul");
-
-        value.forEach(entry => {
-            if (isZero(entry) || isMissing(entry)) {
-                return;
-            }
-
-            const li = document.createElement("li");
-            li.textContent = String(entry);
-            list.appendChild(li);
-        });
-
-        if (list.children.length === 0) {
-            return;
-        }
-
-        content.appendChild(list);
-    } else {
-        content.textContent = String(value);
-    }
-
-    item.appendChild(label);
-    item.appendChild(content);
-
-    container.appendChild(item);
-}
-
-// Variáns saját leírópanelének megjelenítése
-
-function renderFailedVariantDetails(
-    research,
-    variant,
-    menu,
-    category
-) {
-    menu.innerHTML = "";
-
-    const detail = document.createElement("div");
-    detail.className = "failed-variant-detail";
-
-    const heading = document.createElement("div");
-    heading.className = "failed-variant-detail-heading";
-    heading.textContent = missing(variant.name);
-
-    detail.appendChild(heading);
-
-    const changes = variant.changes;
-
-    if (
-        !changes ||
-        typeof changes !== "object" ||
-        Array.isArray(changes)
-    ) {
-        const empty = document.createElement("p");
-        empty.className = "failed-variant-empty";
-        empty.textContent = "Ehhez a variánshoz még nincs megadva eltérés.";
-        detail.appendChild(empty);
-    } else {
-        const changeContainer = document.createElement("div");
-        changeContainer.className = "failed-variant-changes";
-
-        Object.entries(changes).forEach(([field, value]) => {
-            appendFailedVariantChange(
-                changeContainer,
-                field,
-                value
-            );
-        });
-
-        if (changeContainer.children.length === 0) {
-            const empty = document.createElement("p");
-            empty.className = "failed-variant-empty";
-            empty.textContent = "Ehhez a variánshoz még nincs megadva eltérés.";
-            detail.appendChild(empty);
-        } else {
-            detail.appendChild(changeContainer);
-        }
-    }
-
-    const backButton = document.createElement("button");
-    backButton.type = "button";
-    backButton.className = "failed-variant-back";
-    backButton.textContent = "Vissza a variánsokhoz";
-
-    backButton.addEventListener("click", event => {
-        event.stopPropagation();
-
-        renderFailedVariantsList(
-            research,
-            menu,
-            category
-        );
-    });
-
-    detail.appendChild(backButton);
-    menu.appendChild(detail);
-}
-
-// Csak a variánsnevek listája
-
-function renderFailedVariantsList(
-    research,
-    menu,
-    category
-) {
-    menu.innerHTML = "";
-
-    selectedFailedVariantId = null;
-
-    const variants = getFailedVariants(research);
-
-    variants.forEach(variant => {
-        const button = document.createElement("button");
-
-        button.type = "button";
-        button.className = "failed-variant-name-button";
-        button.textContent = variant.name;
-
-        button.addEventListener("click", event => {
-            event.stopPropagation();
-
-            selectedFailedVariantId = variant.id;
-
-            renderFailedVariantDetails(
-                research,
-                variant,
-                menu,
-                category
-            );
-        });
-
-        menu.appendChild(button);
-    });
-}
-
-// A lenyíló menü megjelenítése
-
-function renderFailedVariants(research, position, node) {
-    closeFailedVariantsMenu();
-
-    const variants = getFailedVariants(research);
-
-    if (variants.length === 0) {
-        return;
-    }
-
-    const category = getCategory(research.category);
-    const darkBackground = darkenColor(category.color, 0.38);
-
-    openFailedVariantsId = research.id;
-
-    const menu = document.createElement("div");
-
-    menu.className = "failed-variants-menu";
-    menu.dataset.researchId = research.id;
-
-    menu.style.position = "absolute";
-    menu.style.left = position.x + "px";
-    menu.style.top = (
-        position.y + node.offsetHeight + 12
-    ) + "px";
-
-    menu.style.backgroundColor = darkBackground;
-    menu.style.borderColor = category.color;
-    menu.style.zIndex = "20";
-
-    menu.addEventListener("click", event => {
-        event.stopPropagation();
-    });
-
-    renderFailedVariantsList(
-        research,
-        menu,
-        category
-    );
-
-    elements.nodes.appendChild(menu);
-}
-
 // Laboradatok kezelése
 
 function normalizeLaboratories(value) {
@@ -411,7 +154,7 @@ function normalizeLaboratories(value) {
         .map(item => item.trim());
 }
 
-// Laborok összegyűjtése az aktuális kutatási fából
+// A laborokat csak az aktuális kutatási fából gyűjtjük ki.
 
 function collectLaboratories() {
     const tree = getCurrentTree();
@@ -495,6 +238,8 @@ function renderLaboratoryFilter() {
     applyLaboratoryFilter();
 }
 
+// Minden labor kijelölése
+
 function selectAllLaboratories() {
     selectedLaboratories = new Set(allLaboratories);
 
@@ -502,12 +247,16 @@ function selectAllLaboratories() {
     applyLaboratoryFilter();
 }
 
+// Minden labor kijelölésének törlése
+
 function clearAllLaboratories() {
     selectedLaboratories.clear();
 
     renderLaboratoryFilter();
     applyLaboratoryFilter();
 }
+
+// Megnézi, hogy egy kutatás laborjai közül van-e kijelölt.
 
 function hasSelectedLaboratory(research) {
     const researchLaboratories = [
@@ -524,6 +273,8 @@ function hasSelectedLaboratory(research) {
     );
 }
 
+// Laboratóriumszűrés alkalmazása
+
 function applyLaboratoryFilter() {
     const nodes = elements.nodes.querySelectorAll(
         ".research-node"
@@ -538,9 +289,11 @@ function applyLaboratoryFilter() {
             return;
         }
 
+        const visible = hasSelectedLaboratory(research);
+
         node.classList.toggle(
             "lab-dimmed",
-            !hasSelectedLaboratory(research)
+            !visible
         );
     });
 
@@ -704,9 +457,8 @@ async function loadDatabase() {
             database.trees[0]?.id;
 
         selectedResearchId = null;
+        selectedFailedVariantId = null;
         highlightedPath = [];
-
-        closeFailedVariantsMenu();
 
         renderTreePicker();
 
@@ -783,8 +535,6 @@ function renderTree() {
         return;
     }
 
-    closeFailedVariantsMenu();
-
     elements.treeTitle.textContent = tree.name;
 
     elements.treeDescription.textContent =
@@ -794,6 +544,7 @@ function renderTree() {
     elements.connections.innerHTML = "";
 
     selectedResearchId = null;
+    selectedFailedVariantId = null;
     highlightedPath = [];
 
     showEmptyDetails();
@@ -1215,19 +966,24 @@ function drawNodes(entries, positions) {
     entries.forEach(entry => {
         const research = getResearch(entry.researchId);
 
-        if (!research) {
-            return;
-        }
+        if (!research) return;
 
         const position = positions.find(item =>
             item.id === entry.researchId
         );
 
-        if (!position) {
-            return;
-        }
+        if (!position) return;
 
         const category = getCategory(research.category);
+
+        // A külső elem tartja együtt a kutatási taget és a lenyíló listát.
+        const wrapper = document.createElement("div");
+        wrapper.className = "research-node-wrapper";
+        wrapper.style.position = "absolute";
+        wrapper.style.left = position.x + "px";
+        wrapper.style.top = position.y + "px";
+        wrapper.style.width = "170px";
+        wrapper.style.zIndex = "2";
 
         const node = document.createElement("button");
 
@@ -1235,9 +991,10 @@ function drawNodes(entries, positions) {
         node.className = "research-node";
         node.textContent = missing(research.name);
 
-        node.style.position = "absolute";
-        node.style.left = position.x + "px";
-        node.style.top = position.y + "px";
+        node.style.position = "relative";
+        node.style.left = "0";
+        node.style.top = "0";
+        node.style.width = "100%";
         node.style.zIndex = "2";
 
         node.style.backgroundColor = category.color;
@@ -1245,31 +1002,76 @@ function drawNodes(entries, positions) {
 
         node.dataset.researchId = research.id;
 
+        const variants = Array.isArray(research.failedVariants)
+            ? research.failedVariants
+            : [];
+
+        const variantList = document.createElement("div");
+
+        variantList.className = "failed-variants-list";
+        variantList.style.backgroundColor =
+            darkenColor(category.color);
+
+        variantList.hidden = true;
+
+        variants.forEach(variant => {
+            if (!variant || !variant.id) return;
+
+            const variantButton = document.createElement("button");
+
+            variantButton.type = "button";
+            variantButton.className = "failed-variant-option";
+            variantButton.textContent = missing(variant.name);
+            variantButton.dataset.variantId = variant.id;
+
+            variantButton.addEventListener("click", event => {
+                event.stopPropagation();
+
+                // Csak a változatban megadott mezők módosulnak.
+                // A többi adat az eredeti kutatásból származik.
+                showResearch(research.id, entry, variant);
+
+                variantList
+                    .querySelectorAll(".failed-variant-option")
+                    .forEach(option => {
+                        option.classList.toggle(
+                            "active",
+                            option.dataset.variantId === variant.id
+                        );
+                    });
+            });
+
+            variantList.appendChild(variantButton);
+        });
+
         node.addEventListener("click", event => {
             event.stopPropagation();
 
+            // Egyszerre csak egy kutatás változatlistája legyen nyitva.
+            elements.nodes
+                .querySelectorAll(".failed-variants-list")
+                .forEach(list => {
+                    if (list !== variantList) {
+                        list.hidden = true;
+                    }
+                });
+
+            const wasOpen = !variantList.hidden;
+
             showResearch(research.id, entry);
 
-            const variants = getFailedVariants(research);
-
-            if (variants.length === 0) {
-                closeFailedVariantsMenu();
-                return;
+            if (variants.length > 0) {
+                variantList.hidden = wasOpen;
             }
-
-            if (openFailedVariantsId === research.id) {
-                closeFailedVariantsMenu();
-                return;
-            }
-
-            renderFailedVariants(
-                research,
-                position,
-                node
-            );
         });
 
-        elements.nodes.appendChild(node);
+        wrapper.appendChild(node);
+
+        if (variants.length > 0) {
+            wrapper.appendChild(variantList);
+        }
+
+        elements.nodes.appendChild(wrapper);
     });
 }
 
@@ -1316,9 +1118,14 @@ function showEmptyDetails() {
 
 function clearSelection() {
     selectedResearchId = null;
+    selectedFailedVariantId = null;
     highlightedPath = [];
 
-    closeFailedVariantsMenu();
+    elements.nodes
+        .querySelectorAll(".failed-variants-list")
+        .forEach(list => {
+            list.hidden = true;
+        });
 
     showEmptyDetails();
 
@@ -1412,14 +1219,19 @@ function setMaterials(value) {
 
 // Kutatás adatlapja
 
-function showResearch(id, treeEntry) {
-    const research = getResearch(id);
+function showResearch(id, treeEntry, failedVariant = null) {
+    const originalResearch = getResearch(id);
 
-    if (!research) {
-        return;
-    }
+    if (!originalResearch) return;
+
+    // A változat csak a saját mezőit írja felül.
+    // A hiányzó mezők az eredeti kutatásból öröklődnek.
+    const research = failedVariant
+        ? { ...originalResearch, ...failedVariant }
+        : originalResearch;
 
     selectedResearchId = id;
+    selectedFailedVariantId = failedVariant?.id || null;
 
     const tree = getCurrentTree();
     const entries = tree?.researches || [];
@@ -1454,9 +1266,10 @@ function showResearch(id, treeEntry) {
     elements.emptyDetails.hidden = true;
     elements.researchDetails.hidden = false;
 
+    // A fejléc mindig az eredeti kutatás nevét mutatja.
     document.getElementById(
         "detailName"
-    ).textContent = missing(research.name);
+    ).textContent = missing(originalResearch.name);
 
     setTextField(
         "detailDescription",
@@ -1560,8 +1373,7 @@ elements.treeSelect.addEventListener(
     "change",
     event => {
         selectedTreeId = event.target.value;
-
-        closeFailedVariantsMenu();
+        selectedFailedVariantId = null;
 
         collectLaboratories();
         renderLaboratoryFilter();
@@ -1596,7 +1408,7 @@ elements.treeViewport.addEventListener(
     event => {
         if (
             !event.target.closest(".research-node") &&
-            !event.target.closest(".failed-variants-menu")
+            !event.target.closest(".failed-variants-list")
         ) {
             clearSelection();
         }
