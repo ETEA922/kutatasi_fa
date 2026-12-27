@@ -375,10 +375,9 @@ button:disabled {
     opacity: 0.12 !important;
 }
 
-/* Sikertelen variánsok lenyíló menüje */
+/* Sikertelen variánsok menüje */
 
 .failed-variants-menu {
-    position: absolute;
     width: 210px;
     max-width: 240px;
     padding: 7px;
@@ -389,31 +388,104 @@ button:disabled {
         0 2px 6px rgba(0, 0, 0, 0.25);
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
     animation: failedVariantsOpen 0.16s ease-out;
 }
 
-.failed-variant-item {
-    padding: 10px;
+/* A listában kizárólag a variáns neve látszik */
+
+.failed-variant-name-button {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 7px;
+    background: rgba(0, 0, 0, 0.20);
+    color: #ffffff;
+    text-align: left;
+    font-size: 13px;
+    font-weight: bold;
+    transition:
+        background 0.15s,
+        border-color 0.15s;
+}
+
+.failed-variant-name-button:hover {
+    background: rgba(0, 0, 0, 0.38);
+    border-color: rgba(255, 255, 255, 0.45);
+}
+
+/* Egy kiválasztott sikertelen variáns külön leírópanelje */
+
+.failed-variant-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.failed-variant-detail-heading {
+    padding: 5px 2px 9px;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: bold;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.failed-variant-changes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.failed-variant-change {
+    padding: 9px;
     border-radius: 7px;
     background: rgba(0, 0, 0, 0.22);
     border: 1px solid rgba(255, 255, 255, 0.13);
     overflow-wrap: anywhere;
 }
 
-.failed-variant-name {
-    color: #ffffff;
-    font-size: 13px;
-    font-weight: bold;
+.failed-variant-change-label {
     margin-bottom: 5px;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 11px;
+    font-weight: bold;
 }
 
-.failed-variant-description {
-    margin: 0;
-    color: rgba(255, 255, 255, 0.88);
+.failed-variant-change-value {
+    color: #ffffff;
     font-size: 12px;
-    line-height: 1.45;
-    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+
+.failed-variant-change-value ul {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.failed-variant-change-value li {
+    margin-bottom: 3px;
+}
+
+.failed-variant-empty {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.failed-variant-back {
+    width: 100%;
+    margin-top: 3px;
+    padding: 8px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(0, 0, 0, 0.25);
+    color: #ffffff;
+    font-size: 11px;
+}
+
+.failed-variant-back:hover {
+    background: rgba(0, 0, 0, 0.4);
 }
 
 @keyframes failedVariantsOpen {
