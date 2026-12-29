@@ -618,3 +618,32 @@ footer {
     filter: brightness(0.2) grayscale(1);
     opacity: 0.2;
 }
+/* A kijelölt kutatás kerete vegye át a környezet színét. */
+
+.research-node-wrapper .research-node.selected {
+    outline: 4px solid var(--environment-highlight-color, #ffffff) !important;
+    outline-offset: 4px;
+    box-shadow:
+        0 0 0 7px color-mix(
+            in srgb,
+            var(--environment-highlight-color, #ffffff) 22%,
+            transparent
+        ),
+        0 5px 12px rgba(0, 0, 0, 0.25);
+}
+
+/* Az útvonalkiemelés is a környezet színét használja. */
+
+.research-node-wrapper .research-node.path-highlighted {
+    outline-color: var(--environment-highlight-color, #f0a52b) !important;
+    box-shadow:
+        0 0 0 7px color-mix(
+            in srgb,
+            var(--environment-highlight-color, #f0a52b) 22%,
+            transparent
+        ),
+        0 5px 12px rgba(45, 30, 12, 0.25);
+}
+.research-node-wrapper .research-node.selected.path-highlighted {
+    outline-color: var(--environment-highlight-color, #f0a52b) !important;
+}
