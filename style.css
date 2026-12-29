@@ -172,28 +172,8 @@ button:disabled {
         box-shadow 0.15s;
 }
 
-/* A teljes kutatási elem mozog, így a keretek is vele együtt mennek. */
-
-.research-node-wrapper {
-    transition: transform 0.15s ease;
-}
-
-.research-node-wrapper:hover {
-    transform: translateY(-3px);
-}
-
 .research-node:hover {
-    transform: none;
-}
-
-/* Környezeti feltételek színes keretei. */
-
-.environment-frame {
-    position: absolute;
-    z-index: 1;
-    border: 5px solid #ffffff;
-    pointer-events: none;
-    box-sizing: border-box;
+    transform: translateY(-3px);
 }
 
 .research-node.selected {
@@ -352,19 +332,13 @@ button:disabled {
     font-size: 13px;
 }
 
-/* Legrövidebb útvonal kiemelése.
-   A szín az adott kutatás környezeti keretéből származik. */
+/* Legrövidebb útvonal kiemelése */
 
 .research-node.path-highlighted {
-    outline: 4px solid var(--environment-highlight-color, #f0a52b);
+    outline: 4px solid #f0a52b;
     outline-offset: 4px;
-    filter: brightness(1.12);
     box-shadow:
-        0 0 0 7px color-mix(
-            in srgb,
-            var(--environment-highlight-color, #f0a52b) 22%,
-            transparent
-        ),
+        0 0 0 7px rgba(240, 165, 43, 0.22),
         0 5px 12px rgba(45, 30, 12, 0.25);
     z-index: 5 !important;
 }
@@ -553,7 +527,6 @@ footer {
 }
 
 /* Ha nyitva van a lista, a teljes kutatási elem kerüljön legfelülre. */
-
 .research-node-wrapper:has(.failed-variants-list:not([hidden])) {
     z-index: 9999 !important;
 }
@@ -605,14 +578,42 @@ footer {
     background: rgba(255, 255, 255, 0.2);
     border-color: rgba(255, 255, 255, 0.65);
 }
+
+/* Környezetfeltétel keretei a kutatási tageken */
+
+.research-node-wrapper {
+    transition: transform 0.15s ease;
+}
+
+.research-node-wrapper:hover {
+    transform: translateY(-3px);
+}
+
+.research-node:hover {
+    transform: none;
+}
+
+.environment-frame {
+    position: absolute;
+    z-index: 1;
+    border: 5px solid #ffffff;
+    border-radius: 14px;
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+/* A halványított kutatási tagek környezeti keretei is sötétedjenek. */
+
 .research-node-wrapper:has(.research-node.path-dimmed) .environment-frame {
     filter: brightness(0.35) grayscale(0.8);
     opacity: 0.35;
 }
+
 .research-node-wrapper:has(.research-node.lab-dimmed) .environment-frame {
     filter: brightness(0.35) grayscale(0.8);
     opacity: 0.35;
 }
+
 .research-node-wrapper:has(.research-node.path-dimmed.lab-dimmed) .environment-frame {
     filter: brightness(0.2) grayscale(1);
     opacity: 0.2;
