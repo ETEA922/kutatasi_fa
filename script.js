@@ -1,4 +1,3 @@
-
 const CONFIG = {
     apiUrl: "https://pinguana.fandom.com/api.php",
     apiPage: "Kutatási_adatbázis/API",
@@ -63,6 +62,50 @@ function getCategory(name) {
         color: "#dc4545",
         textColor: "#ffffff"
     };
+}
+
+// Környezeti feltételek és a hozzájuk tartozó színes keretek.
+
+function getResearchEnvironments(research) {
+    if (!research || isZero(research.environments) || isMissing(research.environments)) {
+        return [];
+    }
+
+    const ids = Array.isArray(research.environments)
+        ? research.environments
+        : [research.environments];
+
+    const definitions = Array.isArray(database?.environments)
+        ? database.environments
+        : [];
+
+    return ids
+        .filter(id =>
+            typeof id === "string" &&
+            id.trim() !== "" &&
+            !isZero(id)
+        )
+        .map(id => definitions.find(environment =>
+            environment.id === id.trim()
+        ))
+        .filter(Boolean);
+}
+
+function renderEnvironmentFrames(wrapper, research) {
+    const environments = getResearchEnvironments(research);
+
+    environments.forEach((environment, index) => {
+        const frame = document.createElement("span");
+        const distance = (index + 1) * 5;
+
+        frame.className = "environment-frame";
+        frame.style.inset = `-${distance}px`;
+        frame.style.borderColor = environment.color || "#ffffff";
+        frame.style.borderRadius = `${10 + distance}px`;
+        frame.title = environment.name || "";
+
+        wrapper.appendChild(frame);
+    });
 }
 
 function getResearch(id) {
@@ -502,6 +545,10 @@ function validateDatabase() {
 
     if (!Array.isArray(database.categories)) {
         database.categories = [];
+    }
+
+    if (!Array.isArray(database.environments)) {
+        database.environments = [];
     }
 }
 
@@ -1133,6 +1180,7 @@ function drawNodes(entries, positions) {
             }
         });
 
+        renderEnvironmentFrames(wrapper, research);
         wrapper.appendChild(node);
 
         if (variants.length > 0) {
