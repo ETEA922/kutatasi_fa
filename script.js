@@ -64,53 +64,41 @@ function getCategory(name) {
     };
 }
 
-// Környezeti feltételek és a hozzájuk tartozó színes keretek.
+function getEnvironment(id) {
+    return (database.environments || []).find(environment =>
+        environment.id === id
+    ) || null;
+}
 
-function getResearchEnvironments(research) {
-    if (!research || isZero(research.environments) || isMissing(research.environments)) {
+function normalizeEnvironments(value) {
+    if (isZero(value) || isMissing(value)) {
         return [];
     }
 
-    const ids = Array.isArray(research.environments)
-        ? research.environments
-        : [research.environments];
+    const values = Array.isArray(value) ? value : [value];
 
-    const definitions = Array.isArray(database?.environments)
-        ? database.environments
-        : [];
+    return values.filter(item =>
+        typeof item === "string" &&
+        item.trim() !== "" &&
+        !isZero(item)
+    ).map(item => item.trim());
+}
 
-    return ids
-        .filter(id =>
-            typeof id === "string" &&
-            id.trim() !== "" &&
-            !isZero(id)
-        )
-        .map(id => definitions.find(environment =>
-            environment.id === id.trim()
-        ))
+function getResearchEnvironments(research) {
+    return normalizeEnvironments(research.environments)
+        .map(id => getEnvironment(id))
         .filter(Boolean);
 }
 
 function renderEnvironmentFrames(wrapper, research) {
     const environments = getResearchEnvironments(research);
 
-    wrapper.style.setProperty(
-        "--environment-highlight-color",
-        environments.length > 0
-            ? (environments[0].color || "#ffffff")
-            : "#f0a52b"
-    );
-
     environments.forEach((environment, index) => {
         const frame = document.createElement("span");
-        const distance = (index + 1) * 5;
-
         frame.className = "environment-frame";
-        frame.style.inset = `-${distance}px`;
+        frame.setAttribute("aria-hidden", "true");
         frame.style.borderColor = environment.color || "#ffffff";
-        frame.style.borderRadius = `${10 + distance}px`;
-        frame.title = environment.name || "";
-
+        frame.style.inset = (-5 - index * 5) + "px";
         wrapper.appendChild(frame);
     });
 }
@@ -1097,6 +1085,9 @@ function drawNodes(entries, positions) {
         wrapper.style.overflow = "visible";
         wrapper.style.zIndex = "2";
 
+        // A kutatáshoz rendelt környezetek színes keretei.
+        renderEnvironmentFrames(wrapper, research);
+
         // Kutatási tag
 
         const node = document.createElement("button");
@@ -1187,7 +1178,6 @@ function drawNodes(entries, positions) {
             }
         });
 
-        renderEnvironmentFrames(wrapper, research);
         wrapper.appendChild(node);
 
         if (variants.length > 0) {
@@ -1285,6 +1275,38 @@ function setLaboratoryDetail(listId, groupId, value) {
     });
 
     setGroup(groupId, true);
+}
+
+// Környezetfeltételek megjelenítése az adatlapban
+
+function setEnvironmentDetail(value) {
+    const list = document.getElementById("detailEnvironment");
+    list.innerHTML = "";
+
+    // A ZERO azt jelenti, hogy nincs külön környezetfeltétel.
+    // Ilyenkor sem a fejléc, sem az adat nem jelenik meg.
+    if (isZero(value)) {
+        setGroup("detailEnvironmentGroup", false);
+        return;
+    }
+
+    const environmentIds = normalizeEnvironments(value);
+
+    if (environmentIds.length === 0) {
+        addListItem(list, "Adat hiányos");
+        setGroup("detailEnvironmentGroup", true);
+        return;
+    }
+
+    environmentIds.forEach(id => {
+        const environment = getEnvironment(id);
+        addListItem(
+            list,
+            environment ? environment.name : id
+        );
+    });
+
+    setGroup("detailEnvironmentGroup", true);
 }
 
 // Alapanyagok megjelenítése
@@ -1401,6 +1423,8 @@ function showResearch(id, treeEntry, failedVariant = null) {
         "detailDescriptionGroup",
         research.description
     );
+
+    setEnvironmentDetail(research.environments);
 
     setTextField(
         "detailTime",
