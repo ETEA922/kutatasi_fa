@@ -605,3 +605,15 @@ footer {
     background: rgba(255, 255, 255, 0.2);
     border-color: rgba(255, 255, 255, 0.65);
 }
+.research-node-wrapper:has(.research-node.path-dimmed) .environment-frame {
+    filter: brightness(0.35) grayscale(0.8);
+    opacity: 0.35;
+}
+.research-node-wrapper:has(.research-node.lab-dimmed) .environment-frame {
+    filter: brightness(0.35) grayscale(0.8);
+    opacity: 0.35;
+}
+.research-node-wrapper:has(.research-node.path-dimmed.lab-dimmed) .environment-frame {
+    filter: brightness(0.2) grayscale(1);
+    opacity: 0.2;
+}
