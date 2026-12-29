@@ -94,6 +94,13 @@ function getResearchEnvironments(research) {
 function renderEnvironmentFrames(wrapper, research) {
     const environments = getResearchEnvironments(research);
 
+    wrapper.style.setProperty(
+        "--environment-highlight-color",
+        environments.length > 0
+            ? (environments[0].color || "#ffffff")
+            : "#f0a52b"
+    );
+
     environments.forEach((environment, index) => {
         const frame = document.createElement("span");
         const distance = (index + 1) * 5;
