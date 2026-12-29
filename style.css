@@ -172,18 +172,28 @@ button:disabled {
         box-shadow 0.15s;
 }
 
-/* Környezeti feltételek színes keretei.
-   A JavaScript minden megadott környezethez külön keretréteget készít. */
-.environment-frame {
-    position: absolute;
-    z-index: 1;
-    border: 3px solid #ffffff;
-    pointer-events: none;
-    box-sizing: border-box;
+/* A teljes kutatási elem mozog, így a keretek is vele együtt mennek. */
+
+.research-node-wrapper {
+    transition: transform 0.15s ease;
+}
+
+.research-node-wrapper:hover {
+    transform: translateY(-3px);
 }
 
 .research-node:hover {
-    transform: translateY(-3px);
+    transform: none;
+}
+
+/* Környezeti feltételek színes keretei. */
+
+.environment-frame {
+    position: absolute;
+    z-index: 1;
+    border: 5px solid #ffffff;
+    pointer-events: none;
+    box-sizing: border-box;
 }
 
 .research-node.selected {
@@ -342,13 +352,19 @@ button:disabled {
     font-size: 13px;
 }
 
-/* Legrövidebb útvonal kiemelése */
+/* Legrövidebb útvonal kiemelése.
+   A szín az adott kutatás környezeti keretéből származik. */
 
 .research-node.path-highlighted {
-    outline: 4px solid #f0a52b;
+    outline: 4px solid var(--environment-highlight-color, #f0a52b);
     outline-offset: 4px;
+    filter: brightness(1.12);
     box-shadow:
-        0 0 0 7px rgba(240, 165, 43, 0.22),
+        0 0 0 7px color-mix(
+            in srgb,
+            var(--environment-highlight-color, #f0a52b) 22%,
+            transparent
+        ),
         0 5px 12px rgba(45, 30, 12, 0.25);
     z-index: 5 !important;
 }
@@ -537,6 +553,7 @@ footer {
 }
 
 /* Ha nyitva van a lista, a teljes kutatási elem kerüljön legfelülre. */
+
 .research-node-wrapper:has(.failed-variants-list:not([hidden])) {
     z-index: 9999 !important;
 }
