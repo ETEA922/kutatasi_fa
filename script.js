@@ -1,3 +1,4 @@
+
 const CONFIG = {
     apiUrl: "https://pinguana.fandom.com/api.php",
     apiPage: "Kutatási_adatbázis/API",
@@ -90,15 +91,32 @@ function getResearchEnvironments(research) {
         .filter(Boolean);
 }
 
+// Környezeti keretek kirajzolása.
+// A kijelölőkeret színe az első környezet színét veszi át.
+
 function renderEnvironmentFrames(wrapper, research) {
     const environments = getResearchEnvironments(research);
 
+    const highlightColor = environments.length > 0
+        ? (environments[0].color || "#ffffff")
+        : "#f0a52b";
+
+    wrapper.style.setProperty(
+        "--environment-highlight-color",
+        highlightColor
+    );
+
     environments.forEach((environment, index) => {
         const frame = document.createElement("span");
+
         frame.className = "environment-frame";
         frame.setAttribute("aria-hidden", "true");
-        frame.style.borderColor = environment.color || "#ffffff";
+
+        frame.style.borderColor =
+            environment.color || "#ffffff";
+
         frame.style.inset = (-5 - index * 5) + "px";
+
         wrapper.appendChild(frame);
     });
 }
@@ -651,9 +669,6 @@ function renderTree() {
 }
 
 // KUTATÁSI POZÍCIÓK KISZÁMÍTÁSA
-// A közös leszármazottakat csak egyszer helyezzük el.
-// A szülőcsomópontok a gyermekeik pozíciójához igazodnak.
-// A vízszintes távolság változatlanul 250 pixel.
 
 function calculatePositions(entries) {
     const entryIds = new Set(
@@ -670,7 +685,6 @@ function calculatePositions(entries) {
         children.set(entry.researchId, []);
     });
 
-    // Gyermekkapcsolatok létrehozása.
     entries.forEach(entry => {
         const childId = entry.researchId;
 
@@ -684,7 +698,6 @@ function calculatePositions(entries) {
         });
     });
 
-    // Mélység meghatározása az előfeltételek alapján.
     const depths = new Map();
     const depthVisiting = new Set();
 
@@ -724,9 +737,6 @@ function calculatePositions(entries) {
         getDepth(entry.researchId);
     });
 
-    // Függőleges pozíciók kiosztása.
-    // Egy csomópont csak egyszer kaphat pozíciót.
-
     const verticalPositions = new Map();
     const visiting = new Set();
 
@@ -737,7 +747,6 @@ function calculatePositions(entries) {
             return verticalPositions.get(id);
         }
 
-        // Ciklikus kapcsolat elleni védelem.
         if (visiting.has(id)) {
             return nextSlot++;
         }
@@ -753,10 +762,8 @@ function calculatePositions(entries) {
         let position;
 
         if (childPositions.length === 0) {
-            // Levélcsomópont.
             position = nextSlot++;
         } else {
-            // A szülő a gyermekei közé kerül.
             position =
                 childPositions.reduce(
                     (sum, value) => sum + value,
@@ -771,26 +778,22 @@ function calculatePositions(entries) {
         return position;
     }
 
-    // Gyökércsomópontok megkeresése.
     const roots = entries.filter(entry =>
         !(entry.prerequisite || []).some(parentId =>
             entryIds.has(parentId)
         )
     );
 
-    // A gyökerekből induló ágak elhelyezése.
     roots.forEach(entry => {
         assignPosition(entry.researchId);
     });
 
-    // A gyökérből nem elérhető elemek kezelése.
     entries.forEach(entry => {
         if (!verticalPositions.has(entry.researchId)) {
             assignPosition(entry.researchId);
         }
     });
 
-    // A legfelső csomópont a lehető legfelülre kerül.
     const minPosition = Math.min(
         ...verticalPositions.values()
     );
@@ -1283,8 +1286,6 @@ function setEnvironmentDetail(value) {
     const list = document.getElementById("detailEnvironment");
     list.innerHTML = "";
 
-    // A ZERO azt jelenti, hogy nincs külön környezetfeltétel.
-    // Ilyenkor sem a fejléc, sem az adat nem jelenik meg.
     if (isZero(value)) {
         setGroup("detailEnvironmentGroup", false);
         return;
@@ -1300,6 +1301,7 @@ function setEnvironmentDetail(value) {
 
     environmentIds.forEach(id => {
         const environment = getEnvironment(id);
+
         addListItem(
             list,
             environment ? environment.name : id
