@@ -1,4 +1,3 @@
-
 :root {
     --background: #11151d;
     --panel: #1b2230;
@@ -653,4 +652,41 @@ footer {
 .research-node-wrapper .research-node.no-environment.path-highlighted {
     outline: none !important;
     box-shadow: 0 5px 15px rgba(0, 0, 0, 0.25);
+}
+
+
+/* Kutatási fa nagyításvezérlői.
+   A nagyítás csak a .tree-canvas elemet érinti. */
+
+.tree-zoom-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.tree-zoom-controls button {
+    min-width: 40px;
+    padding: 8px 12px;
+}
+
+.tree-zoom-value {
+    min-width: 48px;
+    color: var(--text);
+    text-align: center;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+}
+
+.tree-zoom-reset {
+    white-space: nowrap;
+}
+
+@media (max-width: 550px) {
+    .tree-zoom-controls {
+        width: 100%;
+        justify-content: flex-start;
+    }
 }
