@@ -1609,55 +1609,40 @@ window.addEventListener("resize", () => {
     if (!database || !getCurrentTree()) {
         return;
     }
-
     requestAnimationFrame(() => {
         drawConnections(
             getCurrentTree().researches || []
         );
     });
 });
-
-// Kutatási fa nagyítása és kicsinyítése.
-// A zoom kizárólag a treeCanvas elemre kerül, ezért az adatlap,
-// a leírás és a laboratóriumi panel mérete változatlan marad.
-
 function updateTreeZoom() {
     const scale = treeZoomPercent / 25;
-
     elements.treeCanvas.style.zoom = String(scale);
-
     const value = document.getElementById("treeZoomValue");
     const minusButton = document.getElementById("treeZoomOut");
     const plusButton = document.getElementById("treeZoomIn");
-
     if (value) {
         value.textContent = treeZoomPercent + "%";
     }
-
     if (minusButton) {
         minusButton.disabled = treeZoomPercent <= MIN_TREE_ZOOM;
     }
-
     if (plusButton) {
         plusButton.disabled = treeZoomPercent >= MAX_TREE_ZOOM;
     }
-
     if (database && getCurrentTree()) {
         requestAnimationFrame(() => {
             drawConnections(getCurrentTree().researches || []);
         });
     }
 }
-
 function setTreeZoom(nextValue) {
     treeZoomPercent = Math.max(
         MIN_TREE_ZOOM,
         Math.min(MAX_TREE_ZOOM, nextValue)
     );
-
     updateTreeZoom();
 }
-
 function createTreeZoomControls() {
     if (
         !elements.treeViewport ||
@@ -1666,16 +1651,13 @@ function createTreeZoomControls() {
     ) {
         return;
     }
-
     const controls = document.createElement("div");
     controls.className = "tree-zoom-controls";
     controls.id = "treeZoomControls";
     controls.setAttribute("aria-label", "A kutatási fa méretének beállítása");
-
     const label = document.createElement("span");
     label.className = "tree-zoom-label";
     label.textContent = "Kutatási fa mérete:";
-
     const minusButton = document.createElement("button");
     minusButton.type = "button";
     minusButton.id = "treeZoomOut";
@@ -1685,12 +1667,10 @@ function createTreeZoomControls() {
     minusButton.addEventListener("click", () => {
         setTreeZoom(treeZoomPercent - TREE_ZOOM_STEP);
     });
-
     const value = document.createElement("span");
     value.id = "treeZoomValue";
     value.className = "tree-zoom-value";
     value.setAttribute("aria-live", "polite");
-
     const plusButton = document.createElement("button");
     plusButton.type = "button";
     plusButton.id = "treeZoomIn";
@@ -1700,7 +1680,6 @@ function createTreeZoomControls() {
     plusButton.addEventListener("click", () => {
         setTreeZoom(treeZoomPercent + TREE_ZOOM_STEP);
     });
-
     const resetButton = document.createElement("button");
     resetButton.type = "button";
     resetButton.id = "treeZoomReset";
@@ -1718,19 +1697,12 @@ function createTreeZoomControls() {
         plusButton,
         resetButton
     );
-
-    // A vezérlősáv közvetlenül a kutatási fa fölé kerül.
     elements.treeViewport.parentElement.insertBefore(
         controls,
         elements.treeViewport
     );
-
     updateTreeZoom();
 }
-
-// Billentyűparancsok: + nagyítás, - kicsinyítés, 0 alapméret.
-// Szövegmezőben gépelés közben ezek a billentyűk nem módosítják a fát.
-
 document.addEventListener("keydown", event => {
     const target = event.target;
     const isTyping = target && (
@@ -1753,8 +1725,5 @@ document.addEventListener("keydown", event => {
         setTreeZoom(25);
     }
 });
-
-// Indítás
-
 createTreeZoomControls();
 loadDatabase();
