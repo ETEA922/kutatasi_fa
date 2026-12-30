@@ -92,14 +92,16 @@ function getResearchEnvironments(research) {
 }
 
 // Környezeti keretek kirajzolása.
-// A kijelölőkeret színe az első környezet színét veszi át.
+// Környezet nélkül nem állítunk be keretszínt.
 
 function renderEnvironmentFrames(wrapper, research) {
     const environments = getResearchEnvironments(research);
 
-    const highlightColor = environments.length > 0
+    const hasEnvironment = environments.length > 0;
+
+    const highlightColor = hasEnvironment
         ? (environments[0].color || "#ffffff")
-        : "#f0a52b";
+        : "transparent";
 
     wrapper.style.setProperty(
         "--environment-highlight-color",
@@ -119,6 +121,8 @@ function renderEnvironmentFrames(wrapper, research) {
 
         wrapper.appendChild(frame);
     });
+
+    return hasEnvironment;
 }
 
 function getResearch(id) {
@@ -1088,8 +1092,9 @@ function drawNodes(entries, positions) {
         wrapper.style.overflow = "visible";
         wrapper.style.zIndex = "2";
 
-        // A kutatáshoz rendelt környezetek színes keretei.
-        renderEnvironmentFrames(wrapper, research);
+        // Környezeti keretek létrehozása.
+        const hasEnvironment =
+            renderEnvironmentFrames(wrapper, research);
 
         // Kutatási tag
 
@@ -1097,6 +1102,11 @@ function drawNodes(entries, positions) {
 
         node.type = "button";
         node.className = "research-node";
+
+        if (!hasEnvironment) {
+            node.classList.add("no-environment");
+        }
+
         node.textContent = missing(research.name);
 
         node.style.position = "relative";
@@ -1104,6 +1114,16 @@ function drawNodes(entries, positions) {
         node.style.top = "0";
         node.style.width = "100%";
         node.style.zIndex = "2";
+
+        node.style.setProperty(
+            "--environment-highlight-color",
+            hasEnvironment
+                ? (
+                    getResearchEnvironments(research)[0].color ||
+                    "#ffffff"
+                )
+                : "transparent"
+        );
 
         node.style.backgroundColor = category.color;
         node.style.color = category.textColor;
