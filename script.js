@@ -10,14 +10,14 @@ let selectedFailedVariantId = null;
 let selectedTreeId = null;
 let highlightedPath = [];
 
-let allLaboratories = [];
-let selectedLaboratories = new Set();
-
 // A 25%-os érték jelenti a jelenlegi, eredeti faméretet.
 let treeZoomPercent = 25;
 const MIN_TREE_ZOOM = 25;
 const MAX_TREE_ZOOM = 200;
 const TREE_ZOOM_STEP = 5;
+
+let allLaboratories = [];
+let selectedLaboratories = new Set();
 
 const elements = {
     treeSelect: document.getElementById("treeSelect"),
@@ -297,6 +297,7 @@ function renderLaboratoryFilter() {
 
         elements.laboratoryList.appendChild(label);
     });
+
     applyLaboratoryFilter();
 }
 
@@ -365,7 +366,6 @@ function applyLaboratoryFilter() {
         drawConnections(tree.researches || []);
     }
 }
-
 // Fandom JSONP betöltés
 
 function loadWikiJsonp() {
@@ -596,7 +596,7 @@ function renderTree() {
     const tree = getCurrentTree();
 
     if (!tree) {
-                elements.status.textContent =
+        elements.status.textContent =
             "A kiválasztott kutatási fa nem található.";
         return;
     }
@@ -819,7 +819,6 @@ function calculatePositions(entries) {
         };
     });
 }
-
 // Legrövidebb útvonal keresése a gyökértől
 
 function findShortestPath(entries, targetId) {
@@ -901,6 +900,7 @@ function screenPointToSvg(svg, screenX, screenY) {
 
     return point.matrixTransform(matrix.inverse());
 }
+
 // Vonalak rajzolása
 
 function drawConnections(entries) {
@@ -1200,6 +1200,25 @@ function drawNodes(entries, positions) {
                 variantList.hidden = wasOpen;
 
                 wrapper.style.zIndex =
+                    variantList.hidden ? "2" : "1000";
+            }
+        });
+
+        wrapper.appendChild(node);
+
+        if (variants.length > 0) {
+            wrapper.appendChild(variantList);
+        }
+
+        elements.nodes.appendChild(wrapper);
+    });
+}
+            showResearch(research.id, entry);
+
+            if (variants.length > 0) {
+                variantList.hidden = wasOpen;
+
+                wrapper.style.zIndex =
                     wasOpen ? "2" : "9999";
             }
         });
@@ -1213,6 +1232,7 @@ function drawNodes(entries, positions) {
         elements.nodes.appendChild(wrapper);
     });
 }
+
 // Kiemelés frissítése
 
 function updatePathHighlight(entries) {
@@ -1494,7 +1514,8 @@ function showResearch(id, treeEntry, failedVariant = null) {
     setMaterials(research.materials);
 
     // Ideális laboratórium
-        setLaboratoryDetail(
+
+    setLaboratoryDetail(
         "detailIdealLaboratory",
         "detailIdealLaboratoryGroup",
         research.idealLaboratory
@@ -1538,7 +1559,6 @@ function showResearch(id, treeEntry, failedVariant = null) {
 
     setGroup("detailPrerequisitesGroup", true);
 }
-
 // Kutatási fa váltása
 
 elements.treeSelect.addEventListener(
@@ -1622,8 +1642,6 @@ function updateTreeZoom() {
         plusButton.disabled = treeZoomPercent >= MAX_TREE_ZOOM;
     }
 
-    // A vonalak pozícióját a böngésző által kiszámított,
-    // nagyított csomópont-koordináták alapján frissítjük.
     if (database && getCurrentTree()) {
         requestAnimationFrame(() => {
             drawConnections(getCurrentTree().researches || []);
@@ -1641,19 +1659,26 @@ function setTreeZoom(nextValue) {
 }
 
 function createTreeZoomControls() {
-    if (!elements.treeCanvas || document.getElementById("treeZoomControls")) {
+    if (
+        !elements.treeViewport ||
+        !elements.treeViewport.parentElement ||
+        document.getElementById("treeZoomControls")
+    ) {
         return;
     }
 
     const controls = document.createElement("div");
     controls.className = "tree-zoom-controls";
     controls.id = "treeZoomControls";
-    controls.setAttribute("aria-label", "A kutatási fa nagyítása");
+    controls.setAttribute("aria-label", "A kutatási fa méretének beállítása");
+
+    const label = document.createElement("span");
+    label.className = "tree-zoom-label";
+    label.textContent = "Kutatási fa mérete:";
 
     const minusButton = document.createElement("button");
     minusButton.type = "button";
     minusButton.id = "treeZoomOut";
-    minusButton.className = "tree-zoom-button";
     minusButton.textContent = "−";
     minusButton.title = "Kicsinyítés";
     minusButton.setAttribute("aria-label", "Kutatási fa kicsinyítése");
@@ -1669,7 +1694,6 @@ function createTreeZoomControls() {
     const plusButton = document.createElement("button");
     plusButton.type = "button";
     plusButton.id = "treeZoomIn";
-    plusButton.className = "tree-zoom-button";
     plusButton.textContent = "+";
     plusButton.title = "Nagyítás";
     plusButton.setAttribute("aria-label", "Kutatási fa nagyítása");
@@ -1681,32 +1705,54 @@ function createTreeZoomControls() {
     resetButton.type = "button";
     resetButton.id = "treeZoomReset";
     resetButton.className = "tree-zoom-reset";
-    resetButton.textContent = "Visszaállítás";
-    resetButton.title = "Eredeti faméret (25%)";
+    resetButton.textContent = "Alapméret";
+    resetButton.title = "Visszaállítás 25%-ra";
     resetButton.addEventListener("click", () => {
         setTreeZoom(25);
     });
 
     controls.append(
+        label,
         minusButton,
         value,
         plusButton,
         resetButton
     );
 
-    const heading = document.querySelector(".section-heading");
-
-    if (heading) {
-        heading.appendChild(controls);
-    } else if (elements.treeViewport && elements.treeViewport.parentElement) {
-        elements.treeViewport.parentElement.insertBefore(
-            controls,
-            elements.treeViewport
-        );
-    }
+    // A vezérlősáv közvetlenül a kutatási fa fölé kerül.
+    elements.treeViewport.parentElement.insertBefore(
+        controls,
+        elements.treeViewport
+    );
 
     updateTreeZoom();
 }
+
+// Billentyűparancsok: + nagyítás, - kicsinyítés, 0 alapméret.
+// Szövegmezőben gépelés közben ezek a billentyűk nem módosítják a fát.
+
+document.addEventListener("keydown", event => {
+    const target = event.target;
+    const isTyping = target && (
+        target.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+    );
+
+    if (isTyping || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+    }
+
+    if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        setTreeZoom(treeZoomPercent + TREE_ZOOM_STEP);
+    } else if (event.key === "-" || event.key === "_") {
+        event.preventDefault();
+        setTreeZoom(treeZoomPercent - TREE_ZOOM_STEP);
+    } else if (event.key === "0") {
+        event.preventDefault();
+        setTreeZoom(25);
+    }
+});
 
 // Indítás
 
