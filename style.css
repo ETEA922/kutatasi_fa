@@ -609,23 +609,18 @@ footer {
     opacity: 0.2;
 }
 
-/* Környezeti színű kijelölőkeret.
-   Környezet nélkül a keret teljesen átlátszó. */
+/* A kijelölt kutatás narancssárga kerete */
 
 .research-node-wrapper .research-node.selected {
-    outline: 4px solid var(--environment-highlight-color, transparent) !important;
+    outline: 4px solid #f0a52b !important;
     outline-offset: 4px;
 
     box-shadow:
-        0 0 0 7px color-mix(
-            in srgb,
-            var(--environment-highlight-color, transparent) 22%,
-            transparent
-        ),
+        0 0 0 7px rgba(240, 165, 43, 0.22),
         0 5px 12px rgba(0, 0, 0, 0.25);
 }
 
-/* Útvonalon lévő kutatás környezeti színű kerete */
+/* Az útvonalon lévő kutatás környezeti színű kerete */
 
 .research-node-wrapper .research-node.path-highlighted {
     outline: 4px solid var(--environment-highlight-color, transparent) !important;
@@ -640,20 +635,31 @@ footer {
         0 5px 12px rgba(45, 30, 12, 0.25);
 }
 
-/* Ha egyszerre kijelölt és útvonalon van */
+/* Ha a kutatás kijelölt és az útvonal része is,
+   a narancssárga kijelölési keret legyen látható. */
 
 .research-node-wrapper .research-node.selected.path-highlighted {
-    outline-color: var(--environment-highlight-color, transparent) !important;
+    outline: 4px solid #f0a52b !important;
+    outline-offset: 4px;
+
+    box-shadow:
+        0 0 0 7px rgba(240, 165, 43, 0.22),
+        0 5px 12px rgba(0, 0, 0, 0.25);
 }
 
-/* Környezet nélküli kutatásnál semmilyen kiemelőkeret ne jelenjen meg. */
+/* Környezet nélküli, kijelölt kutatás */
 
-.research-node-wrapper .research-node.no-environment.selected,
-.research-node-wrapper .research-node.no-environment.path-highlighted {
-    outline: none !important;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.25);
+.research-node-wrapper .research-node.no-environment.selected {
+    outline: 4px solid #f0a52b !important;
+    outline-offset: 4px;
 }
 
+/* A kijelölés útvonalán kívüli kutatások halványítása */
+
+.research-node.path-dimmed {
+    filter: grayscale(0.65) brightness(0.55);
+    opacity: 0.25;
+}
 
 /* Kutatási fa nagyításvezérlői.
    A nagyítás csak a .tree-canvas elemet érinti. */
@@ -690,6 +696,7 @@ footer {
         justify-content: flex-start;
     }
 }
+
 /* A kutatási fa nagyításvezérlőinek jól látható sávja */
 
 .tree-zoom-controls {
