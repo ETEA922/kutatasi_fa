@@ -9,9 +9,7 @@ let selectedResearchId = null;
 let selectedFailedVariantId = null;
 let selectedTreeId = null;
 let highlightedPath = [];
-
-// A 25%-os érték jelenti a jelenlegi, eredeti faméretet.
-let treeZoomPercent = 25;
+let treeZoomPercent = 100;
 const MIN_TREE_ZOOM = 25;
 const MAX_TREE_ZOOM = 200;
 const TREE_ZOOM_STEP = 5;
@@ -1665,9 +1663,9 @@ function createTreeZoomControls() {
     resetButton.id = "treeZoomReset";
     resetButton.className = "tree-zoom-reset";
     resetButton.textContent = "Alapméret";
-    resetButton.title = "Visszaállítás 25%-ra";
+    resetButton.title = "Visszaállítás 100%-ra";
     resetButton.addEventListener("click", () => {
-        setTreeZoom(25);
+        setTreeZoom(100);
     });
 
     controls.append(
@@ -1702,7 +1700,7 @@ document.addEventListener("keydown", event => {
         setTreeZoom(treeZoomPercent - TREE_ZOOM_STEP);
     } else if (event.key === "0") {
         event.preventDefault();
-        setTreeZoom(25);
+        setTreeZoom(100);
     }
 });
 createTreeZoomControls();
