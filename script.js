@@ -1594,7 +1594,7 @@ window.addEventListener("resize", () => {
     });
 });
 function updateTreeZoom() {
-    const scale = treeZoomPercent / 25;
+    const scale = treeZoomPercent / 100;
     elements.treeCanvas.style.zoom = String(scale);
     const value = document.getElementById("treeZoomValue");
     const minusButton = document.getElementById("treeZoomOut");
