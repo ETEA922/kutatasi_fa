@@ -1193,26 +1193,6 @@ function drawNodes(entries, positions) {
 
             closeAllFailedVariantLists();
             clearFailedVariantSelection();
-
-            showResearch(research.id, entry);
-
-            if (variants.length > 0) {
-                variantList.hidden = wasOpen;
-
-                wrapper.style.zIndex =
-                    variantList.hidden ? "2" : "1000";
-            }
-        });
-
-        wrapper.appendChild(node);
-
-        if (variants.length > 0) {
-            wrapper.appendChild(variantList);
-        }
-
-        elements.nodes.appendChild(wrapper);
-    });
-}
             showResearch(research.id, entry);
 
             if (variants.length > 0) {
