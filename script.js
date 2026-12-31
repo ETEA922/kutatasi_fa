@@ -1218,10 +1218,15 @@ function updatePathHighlight(entries) {
         ".research-node"
     );
 
-    const pathSet = new Set(highlightedPath);
+    // Az azonosítókat egységesen szöveggé alakítjuk.
+    const pathSet = new Set(
+        highlightedPath.map(id => String(id))
+    );
 
     nodes.forEach(node => {
-        const id = node.dataset.researchId;
+        const id = String(node.dataset.researchId);
+
+        // A legrövidebb útvonal minden tagjának kiemelése.
         const onPath = pathSet.has(id);
 
         node.classList.toggle(
@@ -1229,20 +1234,21 @@ function updatePathHighlight(entries) {
             onPath
         );
 
+        // Csak az útvonalon kívüli elemek halványuljanak el.
         node.classList.toggle(
             "path-dimmed",
             highlightedPath.length > 0 && !onPath
         );
 
+        // A ténylegesen kiválasztott kutatás külön kijelölése.
         node.classList.toggle(
             "selected",
-            id === selectedResearchId
+            id === String(selectedResearchId)
         );
     });
 
     drawConnections(entries);
 }
-
 // Üres adatlap
 
 function showEmptyDetails() {
